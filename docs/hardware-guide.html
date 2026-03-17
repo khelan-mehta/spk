@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Parking System - Hardware Integration Guide</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f172a;--surface:#1e293b;--card:#334155;--border:#475569;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--green:#4ade80;--red:#f87171;--yellow:#fbbf24;--purple:#a78bfa;--orange:#fb923c;--code-bg:#0d1117;--code-border:#30363d}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;scroll-behavior:smooth}
+.container{max-width:1100px;margin:0 auto;padding:0 24px}
+h1{font-size:2.5rem;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+h2{font-size:1.8rem;font-weight:700;color:var(--accent);margin:48px 0 16px;padding-bottom:8px;border-bottom:2px solid var(--border)}
+h3{font-size:1.3rem;font-weight:600;color:var(--green);margin:32px 0 12px}
+h4{font-size:1.1rem;color:var(--yellow);margin:20px 0 8px}
+p{margin:8px 0 16px;color:var(--muted)}
+a{color:var(--accent);text-decoration:none}
+nav{position:sticky;top:0;background:rgba(15,23,42,0.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);z-index:100;padding:12px 0}
+nav .container{display:flex;gap:16px;overflow-x:auto;white-space:nowrap}
+nav a{font-size:.85rem;padding:6px 14px;border-radius:6px;background:var(--surface);border:1px solid var(--border);transition:.2s}
+nav a:hover{background:var(--card);border-color:var(--accent)}
+.hero{text-align:center;padding:64px 0 32px}
+.hero p{font-size:1.1rem;max-width:700px;margin:0 auto}
+.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:.75rem;font-weight:600;margin:4px}
+.badge-blue{background:#1e3a5f;color:var(--accent)}
+.badge-green{background:#14532d;color:var(--green)}
+.badge-red{background:#7f1d1d;color:var(--red)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.9rem}
+th{background:var(--surface);color:var(--accent);text-align:left;padding:12px;border:1px solid var(--border)}
+td{padding:10px 12px;border:1px solid var(--border);color:var(--text)}
+tr:nth-child(even){background:rgba(30,41,59,0.5)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;margin:16px 0}
+pre{background:var(--code-bg);border:1px solid var(--code-border);border-radius:8px;padding:20px;overflow-x:auto;font-size:.82rem;line-height:1.6;margin:12px 0}
+code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}
+.kw{color:#ff7b72}
+.fn{color:#d2a8ff}
+.str{color:#a5d6ff}
+.cm{color:#8b949e}
+.num{color:#79c0ff}
+.type{color:#ffa657}
+.pin-table td:first-child{font-weight:700;color:var(--yellow)}
+.pin-table td:nth-child(2){color:var(--green)}
+.warn{background:#78350f;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:16px 0}
+.warn strong{color:#fbbf24}
+.info{background:#1e3a5f;border:1px solid var(--accent);border-radius:8px;padding:16px;margin:16px 0}
+.info strong{color:var(--accent)}
+.success{background:#14532d;border:1px solid var(--green);border-radius:8px;padding:16px;margin:16px 0}
+svg text{font-family:'Segoe UI',system-ui,sans-serif}
+.flow-box{fill:var(--surface);stroke:var(--border);stroke-width:2;rx:8}
+.flow-text{fill:var(--text);font-size:13px;text-anchor:middle;dominant-baseline:middle}
+.flow-label{fill:var(--muted);font-size:10px;text-anchor:middle}
+.flow-arrow{stroke:var(--accent);stroke-width:2;fill:none;marker-end:url(#arrowhead)}
+.section{padding:24px 0}
+footer{text-align:center;padding:40px 0;color:var(--muted);border-top:1px solid var(--border);margin-top:48px}
+@media(max-width:768px){h1{font-size:1.8rem}h2{font-size:1.4rem}pre{font-size:.75rem;padding:12px}.container{padding:0 12px}}
+</style>
+</head>
+<body>
+
+<!-- NAVIGATION -->
+<nav>
+<div class="container">
+<a href="#overview">Overview</a>
+<a href="#bom">Components</a>
+<a href="#pinout">Pinout</a>
+<a href="#wiring">Wiring</a>
+<a href="#firmware">ESP32 Code</a>
+<a href="#backend">Server Code</a>
+<a href="#frontend">Client</a>
+<a href="#pcb">PCB Layout</a>
+<a href="#assembly">Assembly</a>
+<a href="#troubleshoot">Debug</a>
+</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+<div class="container">
+<span class="badge badge-blue">Hardware Guide v2.0</span>
+<span class="badge badge-green">Keyboard Input Mode</span>
+<h1>Smart Parking System</h1>
+<h1>Hardware Integration Guide</h1>
+<p>Complete pin-level documentation for interfacing a 4x4 matrix keypad with ESP32, WiFi server communication, and LCD bill display. Replaces camera-based OCR with manual keyboard entry.</p>
+</div>
+</section>
+
+<!-- ============ SECTION 1: SYSTEM OVERVIEW ============ -->
+<section id="overview" class="section">
+<div class="container">
+<h2>1. System Architecture</h2>
+<p>The system replaces the ESP32-CAM + OCR pipeline with a simple 4x4 matrix keypad for manual license plate entry. The operator types the plate number, ESP32 sends it over WiFi to the Express.js backend, which allocates a parking slot and calculates billing. The admin dashboard updates in real-time via WebSockets, and the parking bill is displayed on an I2C LCD at the gate.</p>
+
+<svg viewBox="0 0 900 320" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:900px;margin:20px auto;display:block">
+<defs>
+<marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#38bdf8"/></marker>
+</defs>
+<!-- Keypad -->
+<rect x="20" y="100" width="120" height="80" class="flow-box" style="fill:#1a2744"/>
+<text x="80" y="130" class="flow-text" style="font-weight:700">4x4 Keypad</text>
+<text x="80" y="150" class="flow-label">License Plate Input</text>
+<!-- Arrow -->
+<line x1="140" y1="140" x2="190" y2="140" class="flow-arrow"/>
+<text x="165" y="130" class="flow-label">8 GPIO</text>
+<!-- ESP32 -->
+<rect x="190" y="70" width="150" height="140" class="flow-box" style="fill:#0f2a1a;stroke:#4ade80"/>
+<text x="265" y="105" class="flow-text" style="font-weight:700;fill:#4ade80">ESP32</text>
+<text x="265" y="125" class="flow-label">DevKit V1</text>
+<text x="265" y="145" class="flow-label">Processor +</text>
+<text x="265" y="160" class="flow-label">Built-in WiFi</text>
+<text x="265" y="180" class="flow-label">30 GPIO Pins</text>
+<!-- Arrow to Server -->
+<line x1="340" y1="140" x2="420" y2="140" class="flow-arrow"/>
+<text x="380" y="125" class="flow-label" style="fill:#fbbf24">HTTP/WiFi</text>
+<text x="380" y="155" class="flow-label">POST JSON</text>
+<!-- Server -->
+<rect x="420" y="80" width="150" height="120" class="flow-box" style="fill:#2a1a0f;stroke:#fb923c"/>
+<text x="495" y="115" class="flow-text" style="font-weight:700;fill:#fb923c">Express.js</text>
+<text x="495" y="135" class="flow-label">Backend Server</text>
+<text x="495" y="155" class="flow-label">MongoDB + Billing</text>
+<text x="495" y="175" class="flow-label">Port 5000</text>
+<!-- Arrow to Client -->
+<line x1="570" y1="140" x2="640" y2="140" class="flow-arrow"/>
+<text x="605" y="125" class="flow-label" style="fill:#a78bfa">Socket.io</text>
+<text x="605" y="155" class="flow-label">Real-time</text>
+<!-- Client -->
+<rect x="640" y="90" width="140" height="100" class="flow-box" style="fill:#1a1a2e;stroke:#a78bfa"/>
+<text x="710" y="125" class="flow-text" style="font-weight:700;fill:#a78bfa">React Client</text>
+<text x="710" y="145" class="flow-label">Admin Dashboard</text>
+<text x="710" y="165" class="flow-label">Port 5173</text>
+<!-- LCD below ESP32 -->
+<rect x="210" y="240" width="110" height="60" class="flow-box" style="fill:#1a2744"/>
+<text x="265" y="265" class="flow-text" style="font-weight:700">20x4 LCD</text>
+<text x="265" y="282" class="flow-label">Bill Display</text>
+<line x1="265" y1="210" x2="265" y2="240" class="flow-arrow"/>
+<text x="280" y="228" class="flow-label">I2C</text>
+<!-- Servo below -->
+<rect x="60" y="240" width="100" height="60" class="flow-box" style="fill:#2a1a1a"/>
+<text x="110" y="265" class="flow-text">Servo Motor</text>
+<text x="110" y="282" class="flow-label">Gate Barrier</text>
+<line x1="220" y1="210" x2="140" y2="240" class="flow-arrow"/>
+<!-- Buzzer + LEDs -->
+<rect x="370" y="240" width="100" height="60" class="flow-box" style="fill:#2a2a1a"/>
+<text x="420" y="265" class="flow-text">Buzzer+LEDs</text>
+<text x="420" y="282" class="flow-label">Status Feedback</text>
+<line x1="310" y1="210" x2="390" y2="240" class="flow-arrow"/>
+<!-- MongoDB -->
+<rect x="460" y="240" width="100" height="60" class="flow-box" style="fill:#14532d;stroke:#4ade80"/>
+<text x="510" y="265" class="flow-text" style="fill:#4ade80">MongoDB</text>
+<text x="510" y="282" class="flow-label">Database</text>
+<line x1="495" y1="200" x2="510" y2="240" class="flow-arrow"/>
+</svg>
+
+<h3>Data Flow</h3>
+<div class="card">
+<p style="color:var(--text)"><strong style="color:var(--green)">ENTRY:</strong> Operator types plate on keypad &rarr; ESP32 reads input &rarr; HTTP POST to server &rarr; Server allocates slot &rarr; Response sent back &rarr; LCD shows "Go to Slot L1-A05" &rarr; Servo opens gate &rarr; Dashboard updates live</p>
+<p style="color:var(--text)"><strong style="color:var(--red)">EXIT:</strong> Operator types plate on keypad &rarr; ESP32 sends to server &rarr; Server calculates bill &rarr; Bill displayed on LCD (Duration + Amount) &rarr; After payment confirmation &rarr; Servo opens gate &rarr; Slot freed on dashboard</p>
+</div>
+</div>
+</section>
+
+<!-- ============ SECTION 2: BILL OF MATERIALS ============ -->
+<section id="bom" class="section">
+<div class="container">
+<h2>2. Bill of Materials (Per Gate Unit)</h2>
+<table>
+<thead>
+<tr><th>#</th><th>Component</th><th>Model / Spec</th><th>Qty</th><th>Purpose</th><th>Est. Cost</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><strong>ESP32 DevKit V1</strong></td><td>ESP-WROOM-32, 30-pin</td><td>1</td><td>Main processor + WiFi</td><td>Rs. 350</td></tr>
+<tr><td>2</td><td><strong>4x4 Matrix Keypad</strong></td><td>Membrane type, 8-pin header</td><td>1</td><td>License plate input</td><td>Rs. 60</td></tr>
+<tr><td>3</td><td><strong>20x4 I2C LCD</strong></td><td>HD44780 + PCF8574 backpack</td><td>1</td><td>Display slot info &amp; bill</td><td>Rs. 180</td></tr>
+<tr><td>4</td><td><strong>Servo Motor</strong></td><td>SG90 (micro servo)</td><td>1</td><td>Gate barrier control</td><td>Rs. 80</td></tr>
+<tr><td>5</td><td><strong>Passive Buzzer</strong></td><td>3.3V compatible</td><td>1</td><td>Audio feedback (beep on keypress)</td><td>Rs. 10</td></tr>
+<tr><td>6</td><td><strong>LED Green</strong></td><td>5mm, diffused</td><td>1</td><td>Entry allowed / gate open</td><td>Rs. 3</td></tr>
+<tr><td>7</td><td><strong>LED Red</strong></td><td>5mm, diffused</td><td>1</td><td>Error / gate closed</td><td>Rs. 3</td></tr>
+<tr><td>8</td><td><strong>Resistor 220 ohm</strong></td><td>1/4W carbon film</td><td>2</td><td>LED current limiting</td><td>Rs. 2</td></tr>
+<tr><td>9</td><td><strong>Breadboard</strong></td><td>830 tie-points, full size</td><td>1</td><td>Prototyping</td><td>Rs. 80</td></tr>
+<tr><td>10</td><td><strong>Jumper Wires</strong></td><td>M-M &amp; M-F, assorted</td><td>20+</td><td>Connections</td><td>Rs. 50</td></tr>
+<tr><td>11</td><td><strong>Micro-USB Cable</strong></td><td>Data-capable (not charge-only)</td><td>1</td><td>Programming + power</td><td>Rs. 30</td></tr>
+<tr><td>12</td><td><strong>5V 2A Power Supply</strong></td><td>USB adapter or DC barrel</td><td>1</td><td>Stable power for servo</td><td>Rs. 100</td></tr>
+</tbody>
+</table>
+<div class="success">
+<strong>Total Estimated Cost: Rs. 948 per gate unit</strong><br>
+<span style="color:var(--muted)">All components available on Amazon India, Robu.in, or local electronics shops. No soldering required for breadboard version.</span>
+</div>
+
+<div class="warn">
+<strong>Important Notes:</strong><br>
+- Use a <strong>data-capable</strong> USB cable (not charge-only) for programming ESP32<br>
+- The SG90 servo draws ~500mA under load; use external 5V supply if USB power is unstable<br>
+- I2C LCD address is usually <code>0x27</code> — run I2C scanner if LCD doesn't work (could be <code>0x3F</code>)
+</div>
+</div>
+</section>
+
+<!-- ============ SECTION 3: PIN CONNECTIONS ============ -->
+<section id="pinout" class="section">
+<div class="container">
+<h2>3. ESP32 DevKit V1 Pin Mapping</h2>
+<p>Below is the complete GPIO allocation. All 13 used pins are carefully chosen to avoid boot-strapping conflicts and ensure reliable operation.</p>
+
+<table class="pin-table">
+<thead>
+<tr><th>Peripheral</th><th>Function</th><th>ESP32 GPIO</th><th>Physical Pin</th><th>Wire Color</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>Keypad Row 1</td><td>R1</td><td>GPIO 13</td><td>D13</td><td style="color:#a78bfa">Purple</td><td>Top row (1,2,3,A)</td></tr>
+<tr><td>Keypad Row 2</td><td>R2</td><td>GPIO 12</td><td>D12</td><td style="color:#a78bfa">Purple</td><td>Second row (4,5,6,B)</td></tr>
+<tr><td>Keypad Row 3</td><td>R3</td><td>GPIO 14</td><td>D14</td><td style="color:#a78bfa">Purple</td><td>Third row (7,8,9,C)</td></tr>
+<tr><td>Keypad Row 4</td><td>R4</td><td>GPIO 27</td><td>D27</td><td style="color:#a78bfa">Purple</td><td>Bottom row (*,0,#,D)</td></tr>
+<tr><td>Keypad Col 1</td><td>C1</td><td>GPIO 26</td><td>D26</td><td style="color:#38bdf8">Cyan</td><td>Left column (1,4,7,*)</td></tr>
+<tr><td>Keypad Col 2</td><td>C2</td><td>GPIO 25</td><td>D25</td><td style="color:#38bdf8">Cyan</td><td>Second column (2,5,8,0)</td></tr>
+<tr><td>Keypad Col 3</td><td>C3</td><td>GPIO 33</td><td>D33</td><td style="color:#38bdf8">Cyan</td><td>Third column (3,6,9,#)</td></tr>
+<tr><td>Keypad Col 4</td><td>C4</td><td>GPIO 32</td><td>D32</td><td style="color:#38bdf8">Cyan</td><td>Right column (A,B,C,D)</td></tr>
+<tr><td>LCD SDA</td><td>I2C Data</td><td>GPIO 21</td><td>D21</td><td style="color:#4ade80">Green</td><td>Default I2C SDA</td></tr>
+<tr><td>LCD SCL</td><td>I2C Clock</td><td>GPIO 22</td><td>D22</td><td style="color:#fbbf24">Yellow</td><td>Default I2C SCL</td></tr>
+<tr><td>Servo Signal</td><td>PWM</td><td>GPIO 18</td><td>D18</td><td style="color:#fb923c">Orange</td><td>50Hz PWM for SG90</td></tr>
+<tr><td>Buzzer</td><td>Digital Out</td><td>GPIO 19</td><td>D19</td><td style="color:#e2e8f0">White</td><td>Active LOW or PWM tone</td></tr>
+<tr><td>Green LED</td><td>Digital Out</td><td>GPIO 4</td><td>D4</td><td style="color:#4ade80">Green</td><td>Through 220ohm resistor</td></tr>
+<tr><td>Red LED</td><td>Digital Out</td><td>GPIO 5</td><td>D5</td><td style="color:#f87171">Red</td><td>Through 220ohm resistor</td></tr>
+</tbody>
+</table>
+
+<div class="info">
+<strong>Why these specific GPIOs?</strong><br>
+- GPIO 0, 2, 15 are boot-strapping pins — avoided to prevent boot failures<br>
+- GPIO 6-11 are connected to internal flash — never use them<br>
+- GPIO 34-39 are input-only — not used for outputs<br>
+- GPIO 21/22 are the default I2C pins — best compatibility with libraries<br>
+- GPIO 18 supports hardware PWM — ideal for servo control
+</div>
+
+
+
+<h3>3.1 ESP32 DevKit V1 - Pin Diagram</h3>
+<p>Pins highlighted in color are used in this project. Grey pins are unused/available.</p>
+
+<svg viewBox="0 0 720 520" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:720px;margin:20px auto;display:block;background:#0d1117;border-radius:12px;border:1px solid #30363d;padding:10px">
+<rect x="200" y="30" width="320" height="460" rx="16" fill="#1a1a2e" stroke="#4a5568" stroke-width="2"/>
+<rect x="310" y="20" width="100" height="30" rx="6" fill="#333" stroke="#555"/>
+<text x="360" y="40" text-anchor="middle" fill="#999" font-size="10">USB</text>
+<text x="360" y="80" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="bold">ESP32</text>
+<text x="360" y="98" text-anchor="middle" fill="#94a3b8" font-size="11">DevKit V1 (30-pin)</text>
+<!-- LEFT SIDE -->
+<rect x="175" y="120" width="50" height="22" rx="3" fill="#333" stroke="#666"/><text x="200" y="135" text-anchor="middle" fill="#f87171" font-size="9" font-weight="bold">3V3</text><text x="160" y="135" text-anchor="end" fill="#666" font-size="9">Power</text>
+<rect x="175" y="148" width="50" height="22" rx="3" fill="#333" stroke="#666"/><text x="200" y="163" text-anchor="middle" fill="#888" font-size="9" font-weight="bold">GND</text>
+<rect x="175" y="176" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="200" y="191" text-anchor="middle" fill="#666" font-size="9">D15</text>
+<rect x="175" y="204" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="200" y="219" text-anchor="middle" fill="#666" font-size="9">D2</text>
+<rect x="175" y="232" width="50" height="22" rx="3" fill="#14532d" stroke="#4ade80" stroke-width="2"/><text x="200" y="247" text-anchor="middle" fill="#4ade80" font-size="9" font-weight="bold">D4</text><text x="160" y="247" text-anchor="end" fill="#4ade80" font-size="8">GRN LED</text>
+<rect x="175" y="260" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="200" y="275" text-anchor="middle" fill="#666" font-size="9">RX2</text>
+<rect x="175" y="288" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="200" y="303" text-anchor="middle" fill="#666" font-size="9">TX2</text>
+<rect x="175" y="316" width="50" height="22" rx="3" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/><text x="200" y="331" text-anchor="middle" fill="#f87171" font-size="9" font-weight="bold">D5</text><text x="160" y="331" text-anchor="end" fill="#f87171" font-size="8">RED LED</text>
+<rect x="175" y="344" width="50" height="22" rx="3" fill="#431a00" stroke="#fb923c" stroke-width="2"/><text x="200" y="359" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="bold">D18</text><text x="160" y="359" text-anchor="end" fill="#fb923c" font-size="8">SERVO</text>
+<rect x="175" y="372" width="50" height="22" rx="3" fill="#333" stroke="#e2e8f0" stroke-width="2"/><text x="200" y="387" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold">D19</text><text x="160" y="387" text-anchor="end" fill="#e2e8f0" font-size="8">BUZZER</text>
+<rect x="175" y="400" width="50" height="22" rx="3" fill="#14532d" stroke="#4ade80" stroke-width="2"/><text x="200" y="415" text-anchor="middle" fill="#4ade80" font-size="9" font-weight="bold">D21</text><text x="160" y="415" text-anchor="end" fill="#4ade80" font-size="8">LCD SDA</text>
+<rect x="175" y="428" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="200" y="443" text-anchor="middle" fill="#666" font-size="9">RX0</text>
+<rect x="175" y="456" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="200" y="471" text-anchor="middle" fill="#666" font-size="9">TX0</text>
+<!-- RIGHT SIDE -->
+<rect x="495" y="120" width="50" height="22" rx="3" fill="#333" stroke="#666"/><text x="520" y="135" text-anchor="middle" fill="#f87171" font-size="9" font-weight="bold">VIN</text><text x="560" y="135" text-anchor="start" fill="#666" font-size="9">5V In</text>
+<rect x="495" y="148" width="50" height="22" rx="3" fill="#333" stroke="#666"/><text x="520" y="163" text-anchor="middle" fill="#888" font-size="9" font-weight="bold">GND</text>
+<rect x="495" y="176" width="50" height="22" rx="3" fill="#1a1a3e" stroke="#a78bfa" stroke-width="2"/><text x="520" y="191" text-anchor="middle" fill="#a78bfa" font-size="9" font-weight="bold">D13</text><text x="560" y="191" text-anchor="start" fill="#a78bfa" font-size="8">KP R1</text>
+<rect x="495" y="204" width="50" height="22" rx="3" fill="#1a1a3e" stroke="#a78bfa" stroke-width="2"/><text x="520" y="219" text-anchor="middle" fill="#a78bfa" font-size="9" font-weight="bold">D12</text><text x="560" y="219" text-anchor="start" fill="#a78bfa" font-size="8">KP R2</text>
+<rect x="495" y="232" width="50" height="22" rx="3" fill="#1a1a3e" stroke="#a78bfa" stroke-width="2"/><text x="520" y="247" text-anchor="middle" fill="#a78bfa" font-size="9" font-weight="bold">D14</text><text x="560" y="247" text-anchor="start" fill="#a78bfa" font-size="8">KP R3</text>
+<rect x="495" y="260" width="50" height="22" rx="3" fill="#1a1a3e" stroke="#a78bfa" stroke-width="2"/><text x="520" y="275" text-anchor="middle" fill="#a78bfa" font-size="9" font-weight="bold">D27</text><text x="560" y="275" text-anchor="start" fill="#a78bfa" font-size="8">KP R4</text>
+<rect x="495" y="288" width="50" height="22" rx="3" fill="#0f2a3a" stroke="#38bdf8" stroke-width="2"/><text x="520" y="303" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">D26</text><text x="560" y="303" text-anchor="start" fill="#38bdf8" font-size="8">KP C1</text>
+<rect x="495" y="316" width="50" height="22" rx="3" fill="#0f2a3a" stroke="#38bdf8" stroke-width="2"/><text x="520" y="331" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">D25</text><text x="560" y="331" text-anchor="start" fill="#38bdf8" font-size="8">KP C2</text>
+<rect x="495" y="344" width="50" height="22" rx="3" fill="#0f2a3a" stroke="#38bdf8" stroke-width="2"/><text x="520" y="359" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">D33</text><text x="560" y="359" text-anchor="start" fill="#38bdf8" font-size="8">KP C3</text>
+<rect x="495" y="372" width="50" height="22" rx="3" fill="#0f2a3a" stroke="#38bdf8" stroke-width="2"/><text x="520" y="387" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">D32</text><text x="560" y="387" text-anchor="start" fill="#38bdf8" font-size="8">KP C4</text>
+<rect x="495" y="400" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="520" y="415" text-anchor="middle" fill="#666" font-size="9">D35</text>
+<rect x="495" y="428" width="50" height="22" rx="3" fill="#333" stroke="#555"/><text x="520" y="443" text-anchor="middle" fill="#666" font-size="9">D34</text>
+<rect x="495" y="456" width="50" height="22" rx="3" fill="#332b00" stroke="#fbbf24" stroke-width="2"/><text x="520" y="471" text-anchor="middle" fill="#fbbf24" font-size="9" font-weight="bold">D22</text><text x="560" y="471" text-anchor="start" fill="#fbbf24" font-size="8">LCD SCL</text>
+<!-- Legend -->
+<rect x="20" y="30" width="140" height="200" rx="8" fill="#1e293b" stroke="#475569"/>
+<text x="90" y="50" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="bold">PIN LEGEND</text>
+<rect x="30" y="62" width="14" height="10" rx="2" fill="#1a1a3e" stroke="#a78bfa"/><text x="50" y="71" fill="#a78bfa" font-size="9">Keypad Rows</text>
+<rect x="30" y="82" width="14" height="10" rx="2" fill="#0f2a3a" stroke="#38bdf8"/><text x="50" y="91" fill="#38bdf8" font-size="9">Keypad Cols</text>
+<rect x="30" y="102" width="14" height="10" rx="2" fill="#14532d" stroke="#4ade80"/><text x="50" y="111" fill="#4ade80" font-size="9">I2C / Green LED</text>
+<rect x="30" y="122" width="14" height="10" rx="2" fill="#332b00" stroke="#fbbf24"/><text x="50" y="131" fill="#fbbf24" font-size="9">LCD SCL</text>
+<rect x="30" y="142" width="14" height="10" rx="2" fill="#431a00" stroke="#fb923c"/><text x="50" y="151" fill="#fb923c" font-size="9">Servo PWM</text>
+<rect x="30" y="162" width="14" height="10" rx="2" fill="#7f1d1d" stroke="#f87171"/><text x="50" y="171" fill="#f87171" font-size="9">Red LED</text>
+<rect x="30" y="182" width="14" height="10" rx="2" fill="#333" stroke="#e2e8f0"/><text x="50" y="191" fill="#e2e8f0" font-size="9">Buzzer</text>
+<rect x="30" y="202" width="14" height="10" rx="2" fill="#333" stroke="#555"/><text x="50" y="211" fill="#666" font-size="9">Unused</text>
+</svg>
+
+
+<!-- ============ SECTION 4: WIRING DIAGRAMS ============ -->
+</div>
+</section>
+
+<section id="wiring" class="section">
+<div class="container">
+<h2>4. Wiring Diagrams</h2>
+
+<h3>4.1 Keypad to ESP32 Wiring</h3>
+<p>The 4x4 matrix keypad has 8 pins: 4 rows + 4 columns. Looking at the keypad face-on, Pin 1 is leftmost.</p>
+
+<svg viewBox="0 0 700 340" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;margin:20px auto;display:block;background:#0d1117;border-radius:12px;border:1px solid #30363d;padding:10px">
+<!-- Keypad body -->
+<rect x="30" y="20" width="240" height="280" rx="10" fill="#2a2a2a" stroke="#666" stroke-width="2"/>
+<text x="150" y="50" text-anchor="middle" fill="#ddd" font-size="13" font-weight="bold">4x4 MATRIX KEYPAD</text>
+<!-- Keys grid -->
+<rect x="55" y="65" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="76" y="86" text-anchor="middle" fill="#fff" font-size="14">1</text>
+<rect x="105" y="65" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="126" y="86" text-anchor="middle" fill="#fff" font-size="14">2</text>
+<rect x="155" y="65" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="176" y="86" text-anchor="middle" fill="#fff" font-size="14">3</text>
+<rect x="205" y="65" width="42" height="32" rx="4" fill="#553333" stroke="#f87171"/><text x="226" y="86" text-anchor="middle" fill="#f87171" font-size="14">A</text>
+<rect x="55" y="105" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="76" y="126" text-anchor="middle" fill="#fff" font-size="14">4</text>
+<rect x="105" y="105" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="126" y="126" text-anchor="middle" fill="#fff" font-size="14">5</text>
+<rect x="155" y="105" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="176" y="126" text-anchor="middle" fill="#fff" font-size="14">6</text>
+<rect x="205" y="105" width="42" height="32" rx="4" fill="#553333" stroke="#f87171"/><text x="226" y="126" text-anchor="middle" fill="#f87171" font-size="14">B</text>
+<rect x="55" y="145" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="76" y="166" text-anchor="middle" fill="#fff" font-size="14">7</text>
+<rect x="105" y="145" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="126" y="166" text-anchor="middle" fill="#fff" font-size="14">8</text>
+<rect x="155" y="145" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="176" y="166" text-anchor="middle" fill="#fff" font-size="14">9</text>
+<rect x="205" y="145" width="42" height="32" rx="4" fill="#334433" stroke="#4ade80"/><text x="226" y="166" text-anchor="middle" fill="#4ade80" font-size="14">C</text>
+<rect x="55" y="185" width="42" height="32" rx="4" fill="#443344" stroke="#a78bfa"/><text x="76" y="206" text-anchor="middle" fill="#a78bfa" font-size="14">*</text>
+<rect x="105" y="185" width="42" height="32" rx="4" fill="#444" stroke="#777"/><text x="126" y="206" text-anchor="middle" fill="#fff" font-size="14">0</text>
+<rect x="155" y="185" width="42" height="32" rx="4" fill="#334455" stroke="#38bdf8"/><text x="176" y="206" text-anchor="middle" fill="#38bdf8" font-size="14">#</text>
+<rect x="205" y="185" width="42" height="32" rx="4" fill="#554433" stroke="#fbbf24"/><text x="226" y="206" text-anchor="middle" fill="#fbbf24" font-size="14">D</text>
+<!-- Pin labels at bottom -->
+<text x="150" y="240" text-anchor="middle" fill="#aaa" font-size="10">Pin Header (left to right looking at face)</text>
+<circle cx="55" cy="260" r="6" fill="#a78bfa"/><text x="55" y="280" text-anchor="middle" fill="#a78bfa" font-size="9">R1</text>
+<circle cx="85" cy="260" r="6" fill="#a78bfa"/><text x="85" y="280" text-anchor="middle" fill="#a78bfa" font-size="9">R2</text>
+<circle cx="115" cy="260" r="6" fill="#a78bfa"/><text x="115" y="280" text-anchor="middle" fill="#a78bfa" font-size="9">R3</text>
+<circle cx="145" cy="260" r="6" fill="#a78bfa"/><text x="145" y="280" text-anchor="middle" fill="#a78bfa" font-size="9">R4</text>
+<circle cx="175" cy="260" r="6" fill="#38bdf8"/><text x="175" y="280" text-anchor="middle" fill="#38bdf8" font-size="9">C1</text>
+<circle cx="205" cy="260" r="6" fill="#38bdf8"/><text x="205" y="280" text-anchor="middle" fill="#38bdf8" font-size="9">C2</text>
+<circle cx="235" cy="260" r="6" fill="#38bdf8"/><text x="235" y="280" text-anchor="middle" fill="#38bdf8" font-size="9">C3</text>
+<circle cx="265" cy="260" r="6" fill="#38bdf8"/><text x="265" y="280" text-anchor="middle" fill="#38bdf8" font-size="9">C4</text>
+<!-- Wires to ESP32 -->
+<line x1="55" y1="260" x2="500" y2="80" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="85" y1="260" x2="500" y2="110" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="115" y1="260" x2="500" y2="140" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="145" y1="260" x2="500" y2="170" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="175" y1="260" x2="500" y2="200" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="205" y1="260" x2="500" y2="230" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="235" y1="260" x2="500" y2="260" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,3"/>
+<line x1="265" y1="260" x2="500" y2="290" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,3"/>
+<!-- ESP32 block -->
+<rect x="500" y="50" width="170" height="270" rx="10" fill="#1a1a2e" stroke="#4a5568" stroke-width="2"/>
+<text x="585" y="75" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="bold">ESP32</text>
+<text x="520" y="85" fill="#a78bfa" font-size="10">GPIO 13</text><text x="655" y="85" text-anchor="end" fill="#a78bfa" font-size="9">R1</text>
+<text x="520" y="115" fill="#a78bfa" font-size="10">GPIO 12</text><text x="655" y="115" text-anchor="end" fill="#a78bfa" font-size="9">R2</text>
+<text x="520" y="145" fill="#a78bfa" font-size="10">GPIO 14</text><text x="655" y="145" text-anchor="end" fill="#a78bfa" font-size="9">R3</text>
+<text x="520" y="175" fill="#a78bfa" font-size="10">GPIO 27</text><text x="655" y="175" text-anchor="end" fill="#a78bfa" font-size="9">R4</text>
+<text x="520" y="205" fill="#38bdf8" font-size="10">GPIO 26</text><text x="655" y="205" text-anchor="end" fill="#38bdf8" font-size="9">C1</text>
+<text x="520" y="235" fill="#38bdf8" font-size="10">GPIO 25</text><text x="655" y="235" text-anchor="end" fill="#38bdf8" font-size="9">C2</text>
+<text x="520" y="265" fill="#38bdf8" font-size="10">GPIO 33</text><text x="655" y="265" text-anchor="end" fill="#38bdf8" font-size="9">C3</text>
+<text x="520" y="295" fill="#38bdf8" font-size="10">GPIO 32</text><text x="655" y="295" text-anchor="end" fill="#38bdf8" font-size="9">C4</text>
+</svg>
+
+<div class="card">
+<h4>Key Functions in This Project</h4>
+<table>
+<tr><th>Key</th><th>Function</th><th>Description</th></tr>
+<tr><td>0-9</td><td>Number Input</td><td>Enter digits of license plate</td></tr>
+<tr><td>*</td><td>Toggle Mode</td><td>Switch between number and letter (T9) input mode</td></tr>
+<tr><td>#</td><td>Confirm / Enter</td><td>Submit the plate number to server</td></tr>
+<tr><td>A</td><td>Backspace</td><td>Delete last character</td></tr>
+<tr><td>B</td><td>Clear All</td><td>Erase entire input and start over</td></tr>
+<tr><td>C</td><td>Entry Mode</td><td>Switch to vehicle ENTRY mode (default)</td></tr>
+<tr><td>D</td><td>Exit Mode</td><td>Switch to vehicle EXIT mode (bill calculation)</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h4>T9 Multi-Tap Letter Input (when * mode is active)</h4>
+<p style="color:var(--text)">Press the same key repeatedly within 1 second to cycle through letters. Wait 1 second or press a different key to confirm the current letter.</p>
+<table>
+<tr><th>Key</th><th>Characters (cycle order)</th><th>Example</th></tr>
+<tr><td>2</td><td>A &rarr; B &rarr; C &rarr; 2</td><td>Press 2 twice quickly = B</td></tr>
+<tr><td>3</td><td>D &rarr; E &rarr; F &rarr; 3</td><td>Press 3 once = D</td></tr>
+<tr><td>4</td><td>G &rarr; H &rarr; I &rarr; 4</td><td>Press 4 three times = I</td></tr>
+<tr><td>5</td><td>J &rarr; K &rarr; L &rarr; 5</td><td>Press 5 twice = K</td></tr>
+<tr><td>6</td><td>M &rarr; N &rarr; O &rarr; 6</td><td>Press 6 once = M</td></tr>
+<tr><td>7</td><td>P &rarr; Q &rarr; R &rarr; S &rarr; 7</td><td>Press 7 four times = S</td></tr>
+<tr><td>8</td><td>T &rarr; U &rarr; V &rarr; 8</td><td>Press 8 once = T</td></tr>
+<tr><td>9</td><td>W &rarr; X &rarr; Y &rarr; Z &rarr; 9</td><td>Press 9 twice = X</td></tr>
+</table>
+</div>
+
+<h3>4.2 I2C LCD to ESP32 Wiring</h3>
+<p>The 20x4 LCD with PCF8574 I2C backpack needs only 4 wires. The backpack converts parallel HD44780 signals to I2C.</p>
+
+<svg viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:600px;margin:20px auto;display:block;background:#0d1117;border-radius:12px;border:1px solid #30363d;padding:10px">
+<!-- LCD Module -->
+<rect x="20" y="30" width="220" height="140" rx="8" fill="#1a3a1a" stroke="#4ade80" stroke-width="2"/>
+<rect x="35" y="45" width="190" height="80" rx="4" fill="#0a2a0a" stroke="#4ade80"/>
+<text x="130" y="75" text-anchor="middle" fill="#4ade80" font-size="11">SMART PARKING SYS</text>
+<text x="130" y="92" text-anchor="middle" fill="#4ade80" font-size="11">Plate: MH12AB1234</text>
+<text x="130" y="109" text-anchor="middle" fill="#4ade80" font-size="11">Slot: L1-A05</text>
+<text x="130" y="155" text-anchor="middle" fill="#aaa" font-size="10">20x4 I2C LCD Module</text>
+<!-- Pin labels -->
+<text x="50" y="145" fill="#f87171" font-size="9">VCC</text>
+<text x="90" y="145" fill="#888" font-size="9">GND</text>
+<text x="130" y="145" fill="#4ade80" font-size="9">SDA</text>
+<text x="170" y="145" fill="#fbbf24" font-size="9">SCL</text>
+<!-- Wires -->
+<line x1="55" y1="150" x2="55" y2="175" stroke="#f87171" stroke-width="2"/>
+<line x1="55" y1="175" x2="400" y2="175" stroke="#f87171" stroke-width="2"/>
+<line x1="95" y1="150" x2="95" y2="185" stroke="#888" stroke-width="2"/>
+<line x1="95" y1="185" x2="400" y2="185" stroke="#888" stroke-width="2"/>
+<line x1="135" y1="150" x2="135" y2="165" stroke="#4ade80" stroke-width="2"/>
+<line x1="135" y1="165" x2="400" y2="165" stroke="#4ade80" stroke-width="2"/>
+<line x1="175" y1="150" x2="175" y2="155" stroke="#fbbf24" stroke-width="2"/>
+<line x1="175" y1="155" x2="400" y2="155" stroke="#fbbf24" stroke-width="2"/>
+<!-- ESP32 block -->
+<rect x="400" y="40" width="170" height="160" rx="10" fill="#1a1a2e" stroke="#4a5568" stroke-width="2"/>
+<text x="485" y="65" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="bold">ESP32</text>
+<text x="420" y="100" fill="#4ade80" font-size="10">GPIO 21 (SDA)</text>
+<text x="420" y="120" fill="#fbbf24" font-size="10">GPIO 22 (SCL)</text>
+<text x="420" y="145" fill="#f87171" font-size="10">3.3V or VIN (5V)</text>
+<text x="420" y="165" fill="#888" font-size="10">GND</text>
+<circle cx="410" cy="97" r="4" fill="#4ade80"/>
+<circle cx="410" cy="117" r="4" fill="#fbbf24"/>
+<circle cx="410" cy="142" r="4" fill="#f87171"/>
+<circle cx="410" cy="162" r="4" fill="#888"/>
+<line x1="400" y1="155" x2="410" y2="142" stroke="#f87171" stroke-width="1.5"/>
+<line x1="400" y1="165" x2="410" y2="162" stroke="#888" stroke-width="1.5"/>
+<line x1="400" y1="165" x2="410" y2="97" stroke="#4ade80" stroke-width="1.5"/>
+<line x1="400" y1="155" x2="410" y2="117" stroke="#fbbf24" stroke-width="1.5"/>
+</svg>
+
+<div class="warn">
+<strong>LCD I2C Address:</strong> Most PCF8574 modules use address <code>0x27</code>. If the LCD shows nothing, try <code>0x3F</code>. Run the I2C scanner sketch (provided in troubleshooting section) to detect the correct address.
+</div>
+
+<h3>4.3 Servo Motor + Buzzer + LEDs Wiring</h3>
+
+<svg viewBox="0 0 650 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:650px;margin:20px auto;display:block;background:#0d1117;border-radius:12px;border:1px solid #30363d;padding:10px">
+<!-- ESP32 -->
+<rect x="250" y="20" width="150" height="240" rx="10" fill="#1a1a2e" stroke="#4a5568" stroke-width="2"/>
+<text x="325" y="45" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="bold">ESP32</text>
+<!-- Servo (left side) -->
+<rect x="20" y="60" width="130" height="70" rx="6" fill="#2a1a0f" stroke="#fb923c" stroke-width="2"/>
+<text x="85" y="85" text-anchor="middle" fill="#fb923c" font-size="11" font-weight="bold">SG90 SERVO</text>
+<text x="85" y="105" text-anchor="middle" fill="#aaa" font-size="9">Gate Barrier Motor</text>
+<text x="40" y="118" fill="#fb923c" font-size="8">SIG</text><text x="80" y="118" fill="#f87171" font-size="8">VCC</text><text x="110" y="118" fill="#888" font-size="8">GND</text>
+<line x1="150" y1="80" x2="250" y2="80" stroke="#fb923c" stroke-width="2"/>
+<text x="200" y="75" text-anchor="middle" fill="#fb923c" font-size="9">GPIO 18</text>
+<line x1="90" y1="125" x2="90" y2="260" stroke="#f87171" stroke-width="2"/>
+<text x="80" y="258" text-anchor="end" fill="#f87171" font-size="9">5V External</text>
+<line x1="120" y1="125" x2="120" y2="260" stroke="#888" stroke-width="2"/>
+<text x="135" y="258" fill="#888" font-size="9">Common GND</text>
+<!-- Buzzer (right side top) -->
+<rect x="480" y="50" width="130" height="55" rx="6" fill="#2a2a1a" stroke="#e2e8f0" stroke-width="2"/>
+<text x="545" y="75" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="bold">BUZZER</text>
+<text x="545" y="92" text-anchor="middle" fill="#aaa" font-size="9">Passive 3.3V</text>
+<line x1="400" y1="70" x2="480" y2="70" stroke="#e2e8f0" stroke-width="2"/>
+<text x="440" y="65" text-anchor="middle" fill="#e2e8f0" font-size="9">GPIO 19</text>
+<line x1="545" y1="105" x2="545" y2="260" stroke="#888" stroke-width="1.5"/>
+<!-- Green LED -->
+<rect x="480" y="130" width="130" height="50" rx="6" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+<text x="545" y="152" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="bold">GREEN LED</text>
+<text x="545" y="168" text-anchor="middle" fill="#aaa" font-size="9">+ 220ohm resistor</text>
+<line x1="400" y1="150" x2="480" y2="150" stroke="#4ade80" stroke-width="2"/>
+<text x="440" y="145" text-anchor="middle" fill="#4ade80" font-size="9">GPIO 4</text>
+<line x1="545" y1="180" x2="545" y2="260" stroke="#888" stroke-width="1.5"/>
+<!-- Red LED -->
+<rect x="480" y="200" width="130" height="50" rx="6" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/>
+<text x="545" y="222" text-anchor="middle" fill="#f87171" font-size="11" font-weight="bold">RED LED</text>
+<text x="545" y="238" text-anchor="middle" fill="#aaa" font-size="9">+ 220ohm resistor</text>
+<line x1="400" y1="220" x2="480" y2="220" stroke="#f87171" stroke-width="2"/>
+<text x="440" y="215" text-anchor="middle" fill="#f87171" font-size="9">GPIO 5</text>
+<line x1="545" y1="250" x2="545" y2="260" stroke="#888" stroke-width="1.5"/>
+<!-- GND rail -->
+<line x1="80" y1="260" x2="600" y2="260" stroke="#888" stroke-width="3"/>
+<text x="340" y="275" text-anchor="middle" fill="#888" font-size="10" font-weight="bold">COMMON GROUND RAIL</text>
+</svg>
+
+<div class="info">
+<strong>LED Wiring Detail:</strong> Connect ESP32 GPIO &rarr; 220ohm Resistor &rarr; LED Anode (+, longer leg) &rarr; LED Cathode (-, shorter leg) &rarr; GND rail. The 220ohm resistor limits current to ~10mA at 3.3V, safe for both the LED and ESP32.
+</div>
+
+<div class="warn">
+<strong>Servo Power:</strong> The SG90 servo can draw up to 500mA under load. While it may work from the ESP32 USB power for testing, use an external 5V/2A supply for reliable operation. Connect the external supply GND to ESP32 GND (common ground is essential).
+</div>
+</div>
+</section>
+
+
+<!-- ============ SECTION 5: FIRMWARE ============ -->
+<section id="firmware" class="section">
+<div class="container">
+<h2>5. ESP32 Firmware (Arduino Code)</h2>
+<p>Complete, copy-paste ready Arduino sketch. Upload via Arduino IDE with ESP32 board support installed.</p>
+
+<h3>5.0 Prerequisites</h3>
+<div class="card">
+<p style="color:var(--text)"><strong>Arduino IDE Setup:</strong></p>
+<ol style="color:var(--text);padding-left:20px">
+<li>Install Arduino IDE 2.x from <code>arduino.cc</code></li>
+<li>Go to File &rarr; Preferences &rarr; Additional Board Manager URLs, add:<br><code>https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json</code></li>
+<li>Go to Tools &rarr; Board &rarr; Board Manager &rarr; search "esp32" &rarr; install <strong>esp32 by Espressif Systems</strong></li>
+<li>Select Board: <strong>ESP32 Dev Module</strong></li>
+<li>Install libraries via Library Manager:
+  <ul>
+    <li><code>Keypad</code> by Mark Stanley (v3.1.1+)</li>
+    <li><code>LiquidCrystal I2C</code> by Frank de Brabander (v1.1.2+)</li>
+    <li><code>ESP32Servo</code> by Kevin Harrington (v1.1.0+)</li>
+    <li><code>ArduinoJson</code> by Benoit Blanchon (v6.x or v7.x)</li>
+  </ul>
+</li>
+</ol>
+</div>
+
+<h3>5.1 Complete Firmware Code</h3>
+<p>Save this as <code>smart_parking_keyboard.ino</code></p>
+
+<pre><code><span class="cm">// ============================================================</span>
+<span class="cm">// SMART PARKING SYSTEM - Keyboard Entry Firmware</span>
+<span class="cm">// Hardware: ESP32 DevKit V1 + 4x4 Keypad + 20x4 LCD + SG90 Servo</span>
+<span class="cm">// ============================================================</span>
+
+<span class="kw">#include</span> <span class="str">&lt;WiFi.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;HTTPClient.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;ArduinoJson.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;Keypad.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;LiquidCrystal_I2C.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;ESP32Servo.h&gt;</span>
+
+<span class="cm">// ==================== CONFIGURATION ====================</span>
+<span class="cm">// &gt;&gt;&gt; CHANGE THESE VALUES FOR YOUR SETUP &lt;&lt;&lt;</span>
+<span class="kw">const char*</span> WIFI_SSID     = <span class="str">"YOUR_WIFI_SSID"</span>;
+<span class="kw">const char*</span> WIFI_PASSWORD = <span class="str">"YOUR_WIFI_PASSWORD"</span>;
+<span class="kw">const char*</span> SERVER_URL    = <span class="str">"http://192.168.1.100:5000"</span>;  <span class="cm">// Your server IP</span>
+<span class="kw">const char*</span> DEVICE_ID     = <span class="str">"ESP-ENTRY-001"</span>;
+<span class="kw">const char*</span> DEVICE_API_KEY= <span class="str">"your-api-key-from-seed"</span>;
+<span class="kw">const int</span>   LCD_ADDR      = <span class="num">0x27</span>;  <span class="cm">// Try 0x3F if LCD doesn't work</span>
+
+<span class="cm">// ==================== PIN DEFINITIONS ====================</span>
+<span class="kw">#define</span> SERVO_PIN   <span class="num">18</span>
+<span class="kw">#define</span> BUZZER_PIN  <span class="num">19</span>
+<span class="kw">#define</span> GREEN_LED   <span class="num">4</span>
+<span class="kw">#define</span> RED_LED     <span class="num">5</span>
+
+<span class="cm">// ==================== KEYPAD SETUP ====================</span>
+<span class="kw">const byte</span> ROWS = <span class="num">4</span>;
+<span class="kw">const byte</span> COLS = <span class="num">4</span>;
+<span class="kw">char</span> keys[ROWS][COLS] = {
+  {<span class="str">'1'</span>, <span class="str">'2'</span>, <span class="str">'3'</span>, <span class="str">'A'</span>},
+  {<span class="str">'4'</span>, <span class="str">'5'</span>, <span class="str">'6'</span>, <span class="str">'B'</span>},
+  {<span class="str">'7'</span>, <span class="str">'8'</span>, <span class="str">'9'</span>, <span class="str">'C'</span>},
+  {<span class="str">'*'</span>, <span class="str">'0'</span>, <span class="str">'#'</span>, <span class="str">'D'</span>}
+};
+<span class="kw">byte</span> rowPins[ROWS] = {<span class="num">13</span>, <span class="num">12</span>, <span class="num">14</span>, <span class="num">27</span>};
+<span class="kw">byte</span> colPins[COLS] = {<span class="num">26</span>, <span class="num">25</span>, <span class="num">33</span>, <span class="num">32</span>};
+
+Keypad keypad = <span class="fn">Keypad</span>(<span class="fn">makeKeymap</span>(keys), rowPins, colPins, ROWS, COLS);
+
+<span class="cm">// ==================== LCD SETUP ====================</span>
+LiquidCrystal_I2C <span class="fn">lcd</span>(LCD_ADDR, <span class="num">20</span>, <span class="num">4</span>);
+
+<span class="cm">// ==================== SERVO SETUP ====================</span>
+Servo gateServo;
+
+<span class="cm">// ==================== T9 MULTI-TAP ====================</span>
+<span class="kw">const char*</span> t9Map[] = {
+  <span class="str">"0 "</span>,       <span class="cm">// key 0: 0, space</span>
+  <span class="str">"1"</span>,        <span class="cm">// key 1: just 1</span>
+  <span class="str">"ABC2"</span>,     <span class="cm">// key 2</span>
+  <span class="str">"DEF3"</span>,     <span class="cm">// key 3</span>
+  <span class="str">"GHI4"</span>,     <span class="cm">// key 4</span>
+  <span class="str">"JKL5"</span>,     <span class="cm">// key 5</span>
+  <span class="str">"MNO6"</span>,     <span class="cm">// key 6</span>
+  <span class="str">"PQRS7"</span>,    <span class="cm">// key 7</span>
+  <span class="str">"TUV8"</span>,     <span class="cm">// key 8</span>
+  <span class="str">"WXYZ9"</span>     <span class="cm">// key 9</span>
+};
+
+<span class="cm">// ==================== STATE MACHINE ====================</span>
+<span class="kw">enum</span> SystemState {
+  STATE_IDLE,
+  STATE_ENTERING_PLATE,
+  STATE_PROCESSING,
+  STATE_SHOW_RESULT,
+  STATE_GATE_OPEN,
+  STATE_SHOW_BILL,
+  STATE_WAIT_PAYMENT
+};
+
+SystemState currentState = STATE_IDLE;
+<span class="kw">bool</span> isExitMode = <span class="kw">false</span>;
+String plateInput = <span class="str">""</span>;
+<span class="kw">bool</span> alphaMode = <span class="kw">false</span>;
+<span class="kw">char</span> lastT9Key = <span class="num">0</span>;
+<span class="kw">int</span> t9Index = <span class="num">0</span>;
+<span class="kw">unsigned long</span> lastT9Time = <span class="num">0</span>;
+<span class="kw">const unsigned long</span> T9_TIMEOUT = <span class="num">1000</span>; <span class="cm">// 1 second</span>
+String currentSessionId = <span class="str">""</span>;
+<span class="kw">unsigned long</span> gateOpenTime = <span class="num">0</span>;
+<span class="kw">unsigned long</span> lastHeartbeat = <span class="num">0</span>;
+<span class="kw">unsigned long</span> paymentPollTime = <span class="num">0</span>;
+
+<span class="cm">// ==================== SETUP ====================</span>
+<span class="kw">void</span> <span class="fn">setup</span>() {
+  Serial.<span class="fn">begin</span>(<span class="num">115200</span>);
+
+  <span class="cm">// Initialize pins</span>
+  <span class="fn">pinMode</span>(BUZZER_PIN, OUTPUT);
+  <span class="fn">pinMode</span>(GREEN_LED, OUTPUT);
+  <span class="fn">pinMode</span>(RED_LED, OUTPUT);
+  <span class="fn">digitalWrite</span>(GREEN_LED, LOW);
+  <span class="fn">digitalWrite</span>(RED_LED, HIGH); <span class="cm">// Red ON during boot</span>
+
+  <span class="cm">// Initialize LCD</span>
+  lcd.<span class="fn">init</span>();
+  lcd.<span class="fn">backlight</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">0</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"SMART PARKING SYSTEM"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"  Connecting WiFi..."</span>);
+
+  <span class="cm">// Initialize Servo</span>
+  gateServo.<span class="fn">attach</span>(SERVO_PIN);
+  gateServo.<span class="fn">write</span>(<span class="num">0</span>); <span class="cm">// Gate closed position</span>
+
+  <span class="cm">// Connect to WiFi</span>
+  <span class="fn">connectWiFi</span>();
+
+  <span class="cm">// Show ready screen</span>
+  <span class="fn">digitalWrite</span>(RED_LED, LOW);
+  <span class="fn">showIdleScreen</span>();
+  <span class="fn">beep</span>(<span class="num">2</span>); <span class="cm">// Double beep = ready</span>
+}
+
+<span class="cm">// ==================== MAIN LOOP ====================</span>
+<span class="kw">void</span> <span class="fn">loop</span>() {
+  <span class="kw">char</span> key = keypad.<span class="fn">getKey</span>();
+
+  <span class="cm">// Handle T9 timeout (confirm pending character)</span>
+  <span class="kw">if</span> (alphaMode && lastT9Key != <span class="num">0</span> && (<span class="fn">millis</span>() - lastT9Time > T9_TIMEOUT)) {
+    <span class="fn">confirmT9Char</span>();
+  }
+
+  <span class="kw">switch</span> (currentState) {
+    <span class="kw">case</span> STATE_IDLE:
+      <span class="kw">if</span> (key) <span class="fn">handleIdleKey</span>(key);
+      <span class="kw">break</span>;
+
+    <span class="kw">case</span> STATE_ENTERING_PLATE:
+      <span class="kw">if</span> (key) <span class="fn">handlePlateInputKey</span>(key);
+      <span class="kw">break</span>;
+
+    <span class="kw">case</span> STATE_GATE_OPEN:
+      <span class="kw">if</span> (<span class="fn">millis</span>() - gateOpenTime > <span class="num">5000</span>) { <span class="cm">// 5 sec gate open</span>
+        <span class="fn">closeGate</span>();
+        currentState = STATE_IDLE;
+        <span class="fn">showIdleScreen</span>();
+      }
+      <span class="kw">break</span>;
+
+    <span class="kw">case</span> STATE_WAIT_PAYMENT:
+      <span class="kw">if</span> (<span class="fn">millis</span>() - paymentPollTime > <span class="num">3000</span>) { <span class="cm">// Poll every 3s</span>
+        <span class="fn">pollPaymentStatus</span>();
+        paymentPollTime = <span class="fn">millis</span>();
+      }
+      <span class="kw">if</span> (key == <span class="str">'B'</span>) { <span class="cm">// Cancel and go back</span>
+        currentState = STATE_IDLE;
+        <span class="fn">showIdleScreen</span>();
+      }
+      <span class="kw">break</span>;
+
+    <span class="kw">default</span>:
+      <span class="kw">break</span>;
+  }
+
+  <span class="cm">// Heartbeat every 60 seconds</span>
+  <span class="kw">if</span> (<span class="fn">millis</span>() - lastHeartbeat > <span class="num">60000</span>) {
+    <span class="fn">sendHeartbeat</span>();
+    lastHeartbeat = <span class="fn">millis</span>();
+  }
+}
+
+<span class="cm">// ==================== KEY HANDLERS ====================</span>
+<span class="kw">void</span> <span class="fn">handleIdleKey</span>(<span class="kw">char</span> key) {
+  <span class="kw">if</span> (key == <span class="str">'C'</span>) {
+    isExitMode = <span class="kw">false</span>;
+    <span class="fn">showIdleScreen</span>();
+    <span class="fn">beep</span>(<span class="num">1</span>);
+  } <span class="kw">else if</span> (key == <span class="str">'D'</span>) {
+    isExitMode = <span class="kw">true</span>;
+    <span class="fn">showIdleScreen</span>();
+    <span class="fn">beep</span>(<span class="num">1</span>);
+  } <span class="kw">else if</span> (key >= <span class="str">'0'</span> && key <= <span class="str">'9'</span>) {
+    <span class="cm">// Start entering plate number</span>
+    plateInput = <span class="str">""</span>;
+    alphaMode = <span class="kw">false</span>;
+    currentState = STATE_ENTERING_PLATE;
+    <span class="fn">handlePlateInputKey</span>(key);
+  } <span class="kw">else if</span> (key == <span class="str">'*'</span>) {
+    <span class="cm">// Start in alpha mode</span>
+    plateInput = <span class="str">""</span>;
+    alphaMode = <span class="kw">true</span>;
+    currentState = STATE_ENTERING_PLATE;
+    <span class="fn">updatePlateDisplay</span>();
+    <span class="fn">beep</span>(<span class="num">1</span>);
+  }
+}
+
+<span class="kw">void</span> <span class="fn">handlePlateInputKey</span>(<span class="kw">char</span> key) {
+  <span class="fn">beep</span>(<span class="num">1</span>);
+
+  <span class="kw">if</span> (key == <span class="str">'#'</span>) {
+    <span class="cm">// Confirm pending T9 char first</span>
+    <span class="kw">if</span> (alphaMode && lastT9Key != <span class="num">0</span>) <span class="fn">confirmT9Char</span>();
+    <span class="cm">// Submit plate</span>
+    <span class="kw">if</span> (plateInput.<span class="fn">length</span>() >= <span class="num">4</span>) {
+      <span class="fn">submitPlate</span>();
+    } <span class="kw">else</span> {
+      lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+      lcd.<span class="fn">print</span>(<span class="str">"Min 4 chars needed!"</span>);
+    }
+    <span class="kw">return</span>;
+  }
+
+  <span class="kw">if</span> (key == <span class="str">'A'</span>) { <span class="cm">// Backspace</span>
+    <span class="kw">if</span> (lastT9Key != <span class="num">0</span>) { lastT9Key = <span class="num">0</span>; }
+    <span class="kw">else if</span> (plateInput.<span class="fn">length</span>() > <span class="num">0</span>) {
+      plateInput = plateInput.<span class="fn">substring</span>(<span class="num">0</span>, plateInput.<span class="fn">length</span>() - <span class="num">1</span>);
+    }
+    <span class="fn">updatePlateDisplay</span>();
+    <span class="kw">return</span>;
+  }
+
+  <span class="kw">if</span> (key == <span class="str">'B'</span>) { <span class="cm">// Clear all</span>
+    plateInput = <span class="str">""</span>;
+    lastT9Key = <span class="num">0</span>;
+    alphaMode = <span class="kw">false</span>;
+    currentState = STATE_IDLE;
+    <span class="fn">showIdleScreen</span>();
+    <span class="kw">return</span>;
+  }
+
+  <span class="kw">if</span> (key == <span class="str">'*'</span>) { <span class="cm">// Toggle alpha/numeric</span>
+    <span class="kw">if</span> (lastT9Key != <span class="num">0</span>) <span class="fn">confirmT9Char</span>();
+    alphaMode = !alphaMode;
+    <span class="fn">updatePlateDisplay</span>();
+    <span class="kw">return</span>;
+  }
+
+  <span class="kw">if</span> (key == <span class="str">'C'</span> || key == <span class="str">'D'</span>) <span class="kw">return</span>; <span class="cm">// Ignore mode keys during input</span>
+
+  <span class="kw">if</span> (plateInput.<span class="fn">length</span>() >= <span class="num">15</span>) <span class="kw">return</span>; <span class="cm">// Max plate length</span>
+
+  <span class="cm">// Number or T9 letter input</span>
+  <span class="kw">if</span> (key >= <span class="str">'0'</span> && key <= <span class="str">'9'</span>) {
+    <span class="kw">if</span> (alphaMode) {
+      <span class="fn">handleT9Input</span>(key);
+    } <span class="kw">else</span> {
+      plateInput += key;
+    }
+    <span class="fn">updatePlateDisplay</span>();
+  }
+}
+
+<span class="cm">// ==================== T9 MULTI-TAP ====================</span>
+<span class="kw">void</span> <span class="fn">handleT9Input</span>(<span class="kw">char</span> key) {
+  <span class="kw">int</span> idx = key - <span class="str">'0'</span>;
+  <span class="kw">if</span> (idx < <span class="num">0</span> || idx > <span class="num">9</span>) <span class="kw">return</span>;
+
+  <span class="kw">if</span> (key == lastT9Key && (<span class="fn">millis</span>() - lastT9Time < T9_TIMEOUT)) {
+    <span class="cm">// Same key pressed again - cycle</span>
+    t9Index = (t9Index + <span class="num">1</span>) % <span class="fn">strlen</span>(t9Map[idx]);
+  } <span class="kw">else</span> {
+    <span class="cm">// Different key or timeout - confirm previous, start new</span>
+    <span class="kw">if</span> (lastT9Key != <span class="num">0</span>) <span class="fn">confirmT9Char</span>();
+    t9Index = <span class="num">0</span>;
+  }
+
+  lastT9Key = key;
+  lastT9Time = <span class="fn">millis</span>();
+}
+
+<span class="kw">void</span> <span class="fn">confirmT9Char</span>() {
+  <span class="kw">if</span> (lastT9Key == <span class="num">0</span>) <span class="kw">return</span>;
+  <span class="kw">int</span> idx = lastT9Key - <span class="str">'0'</span>;
+  <span class="kw">char</span> c = t9Map[idx][t9Index];
+  plateInput += c;
+  lastT9Key = <span class="num">0</span>;
+  t9Index = <span class="num">0</span>;
+  <span class="fn">updatePlateDisplay</span>();
+}
+
+<span class="cm">// ==================== LCD DISPLAY ====================</span>
+<span class="kw">void</span> <span class="fn">showIdleScreen</span>() {
+  lcd.<span class="fn">clear</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">0</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"SMART PARKING SYSTEM"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+  lcd.<span class="fn">print</span>(isExitMode ? <span class="str">"  Mode: EXIT (D)"</span> : <span class="str">"  Mode: ENTRY (C)"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Status: Ready"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Type plate or * ABC"</span>);
+}
+
+<span class="kw">void</span> <span class="fn">updatePlateDisplay</span>() {
+  lcd.<span class="fn">clear</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">0</span>);
+  lcd.<span class="fn">print</span>(isExitMode ? <span class="str">"EXIT MODE"</span> : <span class="str">"ENTRY MODE"</span>);
+  lcd.<span class="fn">print</span>(alphaMode ? <span class="str">" [ABC]"</span> : <span class="str">" [123]"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Plate: "</span>);
+  lcd.<span class="fn">print</span>(plateInput);
+  <span class="cm">// Show pending T9 character</span>
+  <span class="kw">if</span> (lastT9Key != <span class="num">0</span>) {
+    <span class="kw">int</span> idx = lastT9Key - <span class="str">'0'</span>;
+    lcd.<span class="fn">print</span>(<span class="str">"["</span>);
+    lcd.<span class="fn">print</span>(t9Map[idx][t9Index]);
+    lcd.<span class="fn">print</span>(<span class="str">"]"</span>);
+  }
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"# Confirm  A:Del"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"B:Clear  *:Toggle"</span>);
+}
+
+<span class="cm">// ==================== GATE CONTROL ====================</span>
+<span class="kw">void</span> <span class="fn">openGate</span>() {
+  gateServo.<span class="fn">write</span>(<span class="num">90</span>);  <span class="cm">// Open position</span>
+  <span class="fn">digitalWrite</span>(GREEN_LED, HIGH);
+  <span class="fn">digitalWrite</span>(RED_LED, LOW);
+  gateOpenTime = <span class="fn">millis</span>();
+  currentState = STATE_GATE_OPEN;
+}
+
+<span class="kw">void</span> <span class="fn">closeGate</span>() {
+  gateServo.<span class="fn">write</span>(<span class="num">0</span>);   <span class="cm">// Closed position</span>
+  <span class="fn">digitalWrite</span>(GREEN_LED, LOW);
+  <span class="fn">digitalWrite</span>(RED_LED, LOW);
+}
+
+<span class="cm">// ==================== BUZZER ====================</span>
+<span class="kw">void</span> <span class="fn">beep</span>(<span class="kw">int</span> count) {
+  <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i < count; i++) {
+    <span class="fn">tone</span>(BUZZER_PIN, <span class="num">1000</span>, <span class="num">80</span>);
+    <span class="fn">delay</span>(<span class="num">120</span>);
+  }
+}
+
+<span class="kw">void</span> <span class="fn">errorBeep</span>() {
+  <span class="fn">tone</span>(BUZZER_PIN, <span class="num">300</span>, <span class="num">500</span>);
+}
+
+<span class="cm">// ==================== WiFi ====================</span>
+<span class="kw">void</span> <span class="fn">connectWiFi</span>() {
+  WiFi.<span class="fn">begin</span>(WIFI_SSID, WIFI_PASSWORD);
+  Serial.<span class="fn">print</span>(<span class="str">"Connecting to WiFi"</span>);
+
+  <span class="kw">int</span> attempts = <span class="num">0</span>;
+  <span class="kw">while</span> (WiFi.<span class="fn">status</span>() != WL_CONNECTED && attempts < <span class="num">30</span>) {
+    <span class="fn">delay</span>(<span class="num">500</span>);
+    Serial.<span class="fn">print</span>(<span class="str">"."</span>);
+    attempts++;
+  }
+
+  <span class="kw">if</span> (WiFi.<span class="fn">status</span>() == WL_CONNECTED) {
+    Serial.<span class="fn">println</span>(<span class="str">"\nWiFi connected: "</span> + WiFi.<span class="fn">localIP</span>().<span class="fn">toString</span>());
+    lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+    lcd.<span class="fn">print</span>(<span class="str">"IP: "</span>);
+    lcd.<span class="fn">print</span>(WiFi.<span class="fn">localIP</span>());
+    <span class="fn">delay</span>(<span class="num">1000</span>);
+  } <span class="kw">else</span> {
+    Serial.<span class="fn">println</span>(<span class="str">"\nWiFi FAILED!"</span>);
+    lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+    lcd.<span class="fn">print</span>(<span class="str">"WiFi FAILED!        "</span>);
+    <span class="fn">errorBeep</span>();
+  }
+}
+
+<span class="cm">// ==================== HTTP: SUBMIT PLATE ====================</span>
+<span class="kw">void</span> <span class="fn">submitPlate</span>() {
+  <span class="kw">if</span> (WiFi.<span class="fn">status</span>() != WL_CONNECTED) {
+    lcd.<span class="fn">clear</span>();
+    lcd.<span class="fn">print</span>(<span class="str">"WiFi disconnected!"</span>);
+    <span class="fn">connectWiFi</span>();
+    <span class="kw">return</span>;
+  }
+
+  currentState = STATE_PROCESSING;
+  lcd.<span class="fn">clear</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">0</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"  PROCESSING..."</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Plate: "</span>);
+  lcd.<span class="fn">print</span>(plateInput);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Sending to server..."</span>);
+
+  HTTPClient http;
+  String url = String(SERVER_URL);
+
+  <span class="kw">if</span> (isExitMode) {
+    url += <span class="str">"/api/exit/manual-scan"</span>;
+  } <span class="kw">else</span> {
+    url += <span class="str">"/api/entry/manual-entry"</span>;
+  }
+
+  http.<span class="fn">begin</span>(url);
+  http.<span class="fn">addHeader</span>(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-ID"</span>, DEVICE_ID);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-API-Key"</span>, DEVICE_API_KEY);
+  http.<span class="fn">setTimeout</span>(<span class="num">10000</span>);
+
+  <span class="cm">// Build JSON payload</span>
+  JsonDocument doc;
+  doc[<span class="str">"plateNumber"</span>] = plateInput;
+  doc[<span class="str">"vehicleType"</span>] = <span class="str">"CAR"</span>;
+  String payload;
+  <span class="fn">serializeJson</span>(doc, payload);
+
+  <span class="kw">int</span> httpCode = http.<span class="fn">POST</span>(payload);
+
+  <span class="kw">if</span> (httpCode > <span class="num">0</span>) {
+    String response = http.<span class="fn">getString</span>();
+    Serial.<span class="fn">println</span>(<span class="str">"Response: "</span> + response);
+
+    JsonDocument resDoc;
+    <span class="fn">deserializeJson</span>(resDoc, response);
+
+    <span class="kw">bool</span> success = resDoc[<span class="str">"success"</span>];
+
+    <span class="kw">if</span> (success) {
+      <span class="kw">if</span> (isExitMode) {
+        <span class="fn">handleExitResponse</span>(resDoc);
+      } <span class="kw">else</span> {
+        <span class="fn">handleEntryResponse</span>(resDoc);
+      }
+    } <span class="kw">else</span> {
+      <span class="kw">const char*</span> error = resDoc[<span class="str">"error"</span>];
+      lcd.<span class="fn">clear</span>();
+      lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">0</span>);
+      lcd.<span class="fn">print</span>(<span class="str">"   ERROR!"</span>);
+      lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+      lcd.<span class="fn">print</span>(error ? error : <span class="str">"Unknown error"</span>);
+      <span class="fn">digitalWrite</span>(RED_LED, HIGH);
+      <span class="fn">errorBeep</span>();
+      <span class="fn">delay</span>(<span class="num">3000</span>);
+      <span class="fn">digitalWrite</span>(RED_LED, LOW);
+      currentState = STATE_IDLE;
+      <span class="fn">showIdleScreen</span>();
+    }
+  } <span class="kw">else</span> {
+    lcd.<span class="fn">clear</span>();
+    lcd.<span class="fn">print</span>(<span class="str">"CONNECTION FAILED!"</span>);
+    lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+    lcd.<span class="fn">print</span>(<span class="str">"Code: "</span>);
+    lcd.<span class="fn">print</span>(httpCode);
+    <span class="fn">errorBeep</span>();
+    <span class="fn">delay</span>(<span class="num">3000</span>);
+    currentState = STATE_IDLE;
+    <span class="fn">showIdleScreen</span>();
+  }
+
+  http.<span class="fn">end</span>();
+}
+
+<span class="cm">// ==================== RESPONSE HANDLERS ====================</span>
+<span class="kw">void</span> <span class="fn">handleEntryResponse</span>(JsonDocument &amp;doc) {
+  <span class="kw">const char*</span> slotId = doc[<span class="str">"data"</span>][<span class="str">"slotId"</span>];
+  <span class="kw">const char*</span> directions = doc[<span class="str">"data"</span>][<span class="str">"directions"</span>];
+  currentSessionId = doc[<span class="str">"data"</span>][<span class="str">"sessionId"</span>].as&lt;String&gt;();
+
+  lcd.<span class="fn">clear</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">2</span>, <span class="num">0</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"WELCOME!"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Slot: "</span>);
+  lcd.<span class="fn">print</span>(slotId ? slotId : <span class="str">"---"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+  lcd.<span class="fn">print</span>(directions ? directions : <span class="str">""</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Gate Opening..."</span>);
+
+  <span class="fn">beep</span>(<span class="num">2</span>);
+  <span class="fn">openGate</span>();
+
+  <span class="cm">// Confirm slot occupied</span>
+  <span class="fn">confirmSlot</span>();
+}
+
+<span class="kw">void</span> <span class="fn">handleExitResponse</span>(JsonDocument &amp;doc) {
+  <span class="kw">const char*</span> sessionId = doc[<span class="str">"data"</span>][<span class="str">"sessionId"</span>];
+  currentSessionId = sessionId ? sessionId : <span class="str">""</span>;
+  <span class="kw">bool</span> isFree = doc[<span class="str">"data"</span>][<span class="str">"free"</span>] | <span class="kw">false</span>;
+
+  <span class="kw">if</span> (isFree) {
+    lcd.<span class="fn">clear</span>();
+    lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">0</span>);
+    lcd.<span class="fn">print</span>(<span class="str">"  NO CHARGE!"</span>);
+    lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+    lcd.<span class="fn">print</span>(<span class="str">"Within grace period"</span>);
+    lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+    lcd.<span class="fn">print</span>(<span class="str">"Gate Opening..."</span>);
+    <span class="fn">beep</span>(<span class="num">2</span>);
+    <span class="fn">openGate</span>();
+    <span class="kw">return</span>;
+  }
+
+  <span class="cm">// Show bill on LCD</span>
+  <span class="kw">const char*</span> duration = doc[<span class="str">"data"</span>][<span class="str">"feeBreakdown"</span>][<span class="str">"durationDisplay"</span>];
+  <span class="kw">int</span> totalAmount = doc[<span class="str">"data"</span>][<span class="str">"feeBreakdown"</span>][<span class="str">"totalAmount"</span>] | <span class="num">0</span>;
+
+  lcd.<span class="fn">clear</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">2</span>, <span class="num">0</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"PARKING BILL"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">1</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Duration: "</span>);
+  lcd.<span class="fn">print</span>(duration ? duration : <span class="str">"N/A"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">2</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Total: Rs. "</span>);
+  lcd.<span class="fn">print</span>(totalAmount);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+  lcd.<span class="fn">print</span>(<span class="str">"Awaiting payment..."</span>);
+
+  <span class="fn">beep</span>(<span class="num">3</span>);
+  currentState = STATE_WAIT_PAYMENT;
+  paymentPollTime = <span class="fn">millis</span>();
+}
+
+<span class="cm">// ==================== HTTP HELPERS ====================</span>
+<span class="kw">void</span> <span class="fn">confirmSlot</span>() {
+  HTTPClient http;
+  String url = String(SERVER_URL) + <span class="str">"/api/entry/confirm-slot"</span>;
+  http.<span class="fn">begin</span>(url);
+  http.<span class="fn">addHeader</span>(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-ID"</span>, DEVICE_ID);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-API-Key"</span>, DEVICE_API_KEY);
+
+  JsonDocument doc;
+  doc[<span class="str">"sessionId"</span>] = currentSessionId;
+  doc[<span class="str">"plateNumber"</span>] = plateInput;
+  String payload;
+  <span class="fn">serializeJson</span>(doc, payload);
+
+  http.<span class="fn">POST</span>(payload);
+  http.<span class="fn">end</span>();
+}
+
+<span class="kw">void</span> <span class="fn">pollPaymentStatus</span>() {
+  HTTPClient http;
+  String url = String(SERVER_URL) + <span class="str">"/api/payment/status/"</span> + currentSessionId;
+  http.<span class="fn">begin</span>(url);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-ID"</span>, DEVICE_ID);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-API-Key"</span>, DEVICE_API_KEY);
+
+  <span class="kw">int</span> httpCode = http.<span class="fn">GET</span>();
+
+  <span class="kw">if</span> (httpCode == <span class="num">200</span>) {
+    String response = http.<span class="fn">getString</span>();
+    JsonDocument doc;
+    <span class="fn">deserializeJson</span>(doc, response);
+
+    <span class="kw">const char*</span> status = doc[<span class="str">"data"</span>][<span class="str">"paymentStatus"</span>];
+    <span class="kw">if</span> (status && (<span class="fn">strcmp</span>(status, <span class="str">"PAID"</span>) == <span class="num">0</span> || <span class="fn">strcmp</span>(status, <span class="str">"WAIVED"</span>) == <span class="num">0</span>)) {
+      lcd.<span class="fn">clear</span>();
+      lcd.<span class="fn">setCursor</span>(<span class="num">1</span>, <span class="num">0</span>);
+      lcd.<span class="fn">print</span>(<span class="str">"PAYMENT RECEIVED!"</span>);
+      lcd.<span class="fn">setCursor</span>(<span class="num">2</span>, <span class="num">1</span>);
+      lcd.<span class="fn">print</span>(<span class="str">"Thank you!"</span>);
+      lcd.<span class="fn">setCursor</span>(<span class="num">1</span>, <span class="num">2</span>);
+      lcd.<span class="fn">print</span>(<span class="str">"Have a safe drive!"</span>);
+      lcd.<span class="fn">setCursor</span>(<span class="num">0</span>, <span class="num">3</span>);
+      lcd.<span class="fn">print</span>(<span class="str">"Gate Opening..."</span>);
+      <span class="fn">beep</span>(<span class="num">2</span>);
+      <span class="fn">openGate</span>();
+
+      <span class="cm">// Confirm exit</span>
+      <span class="fn">confirmExit</span>();
+    }
+  }
+
+  http.<span class="fn">end</span>();
+}
+
+<span class="kw">void</span> <span class="fn">confirmExit</span>() {
+  HTTPClient http;
+  String url = String(SERVER_URL) + <span class="str">"/api/exit/confirm-exit"</span>;
+  http.<span class="fn">begin</span>(url);
+  http.<span class="fn">addHeader</span>(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-ID"</span>, DEVICE_ID);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-API-Key"</span>, DEVICE_API_KEY);
+
+  JsonDocument doc;
+  doc[<span class="str">"sessionId"</span>] = currentSessionId;
+  String payload;
+  <span class="fn">serializeJson</span>(doc, payload);
+
+  http.<span class="fn">POST</span>(payload);
+  http.<span class="fn">end</span>();
+}
+
+<span class="kw">void</span> <span class="fn">sendHeartbeat</span>() {
+  <span class="kw">if</span> (WiFi.<span class="fn">status</span>() != WL_CONNECTED) <span class="kw">return</span>;
+
+  HTTPClient http;
+  String url = String(SERVER_URL) + <span class="str">"/api/entry/heartbeat"</span>;
+  http.<span class="fn">begin</span>(url);
+  http.<span class="fn">addHeader</span>(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-ID"</span>, DEVICE_ID);
+  http.<span class="fn">addHeader</span>(<span class="str">"X-Device-API-Key"</span>, DEVICE_API_KEY);
+  http.<span class="fn">POST</span>(<span class="str">"{}"</span>);
+  http.<span class="fn">end</span>();
+}</code></pre>
+</div>
+</section>
+
+
+<!-- ============ SECTION 6: BACKEND ============ -->
+<section id="backend" class="section">
+<div class="container">
+<h2>6. Backend Server Code (New Routes)</h2>
+<p>Add these two new routes to your Express.js backend. They accept manually typed plate numbers instead of camera images, bypassing the OCR step entirely.</p>
+
+<h3>6.1 Manual Entry Route</h3>
+<p>Add to <code>backend/src/routes/entry.routes.js</code> (before <code>module.exports</code>):</p>
+
+<pre><code><span class="cm">// ──────────────────────────────────────────────</span>
+<span class="cm">// POST /api/entry/manual-entry</span>
+<span class="cm">// Called by ESP32 with keyboard-typed plate number</span>
+<span class="cm">// Replaces camera upload + OCR with direct text input</span>
+<span class="cm">// ──────────────────────────────────────────────</span>
+router.<span class="fn">post</span>(
+  <span class="str">'/manual-entry'</span>,
+  entryLimiter,
+  authenticateDevice,
+  <span class="kw">async</span> (req, res) => {
+    <span class="kw">const</span> requestId = <span class="fn">uuidv4</span>();
+    <span class="kw">const</span> { plateNumber, vehicleType } = req.body;
+
+    <span class="kw">if</span> (!plateNumber || plateNumber.length < <span class="num">4</span>) {
+      <span class="kw">return</span> res.<span class="fn">status</span>(<span class="num">400</span>).<span class="fn">json</span>({
+        success: <span class="kw">false</span>,
+        error: <span class="str">'Valid plate number is required (min 4 chars)'</span>,
+        requestId
+      });
+    }
+
+    <span class="kw">const</span> plate = plateNumber.<span class="fn">toUpperCase</span>().<span class="fn">replace</span>(<span class="str">/[^A-Z0-9]/g</span>, <span class="str">''</span>);
+    logger.<span class="fn">info</span>(<span class="str">`Manual entry ${requestId}: ${plate} from ${req.device.deviceId}`</span>);
+
+    <span class="cm">// Check blacklist</span>
+    <span class="kw">const</span> carRecord = <span class="kw">await</span> Car.<span class="fn">findOne</span>({ plateNumber: plate });
+    <span class="kw">if</span> (carRecord?.blacklistStatus) {
+      <span class="kw">return</span> res.<span class="fn">status</span>(<span class="num">403</span>).<span class="fn">json</span>({
+        success: <span class="kw">false</span>,
+        error: <span class="str">'Vehicle is blacklisted'</span>,
+        code: <span class="str">'BLACKLISTED'</span>,
+        plateNumber: plate,
+        requestId
+      });
+    }
+
+    <span class="cm">// Upsert car record</span>
+    <span class="kw">await</span> Car.<span class="fn">findOneAndUpdate</span>(
+      { plateNumber: plate },
+      {
+        $set: {
+          vehicleType: vehicleType || <span class="str">'CAR'</span>,
+          lastSeen: <span class="kw">new</span> Date()
+        },
+        $setOnInsert: { createdAt: <span class="kw">new</span> Date() }
+      },
+      { upsert: <span class="kw">true</span> }
+    );
+
+    <span class="cm">// Allocate slot</span>
+    <span class="kw">const</span> slot = <span class="kw">await</span> <span class="fn">allocateSlot</span>({
+      plateNumber: plate,
+      vehicleType: carRecord?.vehicleType || vehicleType || <span class="str">'CAR'</span>,
+      isVIP: carRecord?.isVIP || <span class="kw">false</span>,
+    });
+
+    <span class="cm">// Start session (no image URL needed)</span>
+    <span class="kw">const</span> session = <span class="kw">await</span> <span class="fn">startSession</span>({
+      plateNumber: plate,
+      slotId: slot.slotId,
+      vehicleType: carRecord?.vehicleType || vehicleType || <span class="str">'CAR'</span>,
+      entryImageUrl: <span class="kw">null</span>,
+      entryGateId: req.device.gateId,
+      ocrConfidence: <span class="num">1.0</span>,  <span class="cm">// Manual entry = 100% confidence</span>
+    });
+
+    <span class="cm">// Emit real-time updates</span>
+    <span class="fn">emitSlotUpdate</span>({
+      slotId: slot.slotId,
+      status: <span class="str">'RESERVED'</span>,
+      vehiclePlate: plate
+    });
+    <span class="fn">emitSessionStarted</span>({
+      sessionId: session.sessionId,
+      plateNumber: plate,
+      slotId: slot.slotId
+    });
+
+    <span class="kw">const</span> occupancy = <span class="kw">await</span> <span class="fn">getOccupancyStats</span>();
+    <span class="fn">emitOccupancyUpdate</span>(occupancy);
+
+    logger.<span class="fn">info</span>(<span class="str">`Manual entry done: ${plate} -> ${slot.slotId}`</span>);
+
+    res.<span class="fn">status</span>(<span class="num">201</span>).<span class="fn">json</span>({
+      success: <span class="kw">true</span>,
+      requestId,
+      data: {
+        plateNumber: plate,
+        ocrConfidence: <span class="num">1.0</span>,
+        slotId: slot.slotId,
+        level: slot.level,
+        row: slot.row,
+        number: slot.number,
+        slotType: slot.slotType,
+        sessionId: session.sessionId,
+        entryTime: session.entryTime,
+        directions: <span class="str">`Level ${slot.level}, Row ${slot.row}, Slot ${slot.number}`</span>,
+        displayMessage: <span class="str">`Welcome! Proceed to ${slot.slotId}`</span>,
+      },
+    });
+  }
+);</code></pre>
+
+<h3>6.2 Manual Exit Route</h3>
+<p>Add to <code>backend/src/routes/exit.routes.js</code> (before <code>module.exports</code>):</p>
+
+<pre><code><span class="cm">// ──────────────────────────────────────────────</span>
+<span class="cm">// POST /api/exit/manual-scan</span>
+<span class="cm">// Called by ESP32 with keyboard-typed plate number at exit</span>
+<span class="cm">// Finds active session, calculates fee, returns bill</span>
+<span class="cm">// ──────────────────────────────────────────────</span>
+exitRouter.<span class="fn">post</span>(<span class="str">'/manual-scan'</span>, authenticateDevice, <span class="kw">async</span> (req, res) => {
+  <span class="kw">const</span> { plateNumber } = req.body;
+
+  <span class="kw">if</span> (!plateNumber) {
+    <span class="kw">return</span> res.<span class="fn">status</span>(<span class="num">400</span>).<span class="fn">json</span>({
+      success: <span class="kw">false</span>,
+      error: <span class="str">'plateNumber is required'</span>
+    });
+  }
+
+  <span class="kw">const</span> plate = plateNumber.<span class="fn">toUpperCase</span>().<span class="fn">replace</span>(<span class="str">/[^A-Z0-9]/g</span>, <span class="str">''</span>);
+
+  <span class="cm">// Find active session</span>
+  <span class="kw">const</span> session = <span class="kw">await</span> ParkingSession.<span class="fn">findOne</span>({
+    plateNumber: plate,
+    sessionStatus: { $in: [<span class="str">'ACTIVE'</span>, <span class="str">'OVERSTAY'</span>] },
+  }).<span class="fn">sort</span>({ entryTime: <span class="num">-1</span> });
+
+  <span class="kw">if</span> (!session) {
+    <span class="kw">return</span> res.<span class="fn">status</span>(<span class="num">404</span>).<span class="fn">json</span>({
+      success: <span class="kw">false</span>,
+      error: <span class="str">'No active session for this vehicle'</span>,
+      plateNumber: plate,
+    });
+  }
+
+  <span class="kw">const</span> feeBreakdown = <span class="fn">calculateFee</span>(session);
+
+  <span class="cm">// If within grace period, free exit</span>
+  <span class="kw">if</span> (feeBreakdown.totalAmount === <span class="num">0</span>) {
+    <span class="kw">const</span> exitResult = <span class="kw">await</span> <span class="fn">endSession</span>(
+      session.sessionId, <span class="kw">null</span>, req.device?.gateId
+    );
+    <span class="kw">const</span> { releaseSlot } = <span class="fn">require</span>(<span class="str">'../services/allocationEngine.service'</span>);
+    <span class="kw">await</span> <span class="fn">releaseSlot</span>(session.slotId);
+    <span class="fn">emitSlotUpdate</span>({
+      slotId: session.slotId,
+      status: <span class="str">'AVAILABLE'</span>,
+      vehiclePlate: <span class="kw">null</span>
+    });
+
+    <span class="kw">return</span> res.<span class="fn">json</span>({
+      success: <span class="kw">true</span>,
+      data: {
+        free: <span class="kw">true</span>,
+        sessionId: session.sessionId,
+        plateNumber: plate,
+        message: <span class="str">'No charge - within grace period'</span>
+      },
+    });
+  }
+
+  <span class="cm">// Has fee - create payment intent</span>
+  <span class="kw">const</span> exitResult = <span class="kw">await</span> <span class="fn">endSession</span>(
+    session.sessionId, <span class="kw">null</span>, req.device?.gateId
+  );
+  <span class="kw">const</span> paymentData = <span class="kw">await</span> <span class="fn">createPaymentIntent</span>(
+    session.sessionId, plate
+  );
+
+  res.<span class="fn">json</span>({
+    success: <span class="kw">true</span>,
+    data: {
+      free: <span class="kw">false</span>,
+      plateNumber: plate,
+      sessionId: session.sessionId,
+      slotId: session.slotId,
+      entryTime: session.entryTime,
+      exitTime: <span class="kw">new</span> Date(),
+      feeBreakdown: exitResult.feeBreakdown,
+      payment: paymentData,
+    },
+  });
+});</code></pre>
+
+<div class="success">
+<strong>No other backend changes needed!</strong> The existing <code>/api/entry/confirm-slot</code>, <code>/api/exit/confirm-exit</code>, <code>/api/payment/status/:sessionId</code>, and <code>/api/entry/heartbeat</code> endpoints work as-is with the keyboard ESP32.
+</div>
+</div>
+</section>
+
+<!-- ============ SECTION 7: FRONTEND ============ -->
+<section id="frontend" class="section">
+<div class="container">
+<h2>7. Frontend Client (No Changes Needed)</h2>
+<p>The React admin dashboard works without any modifications. Since the keyboard ESP32 uses the same session/slot/payment models, all real-time updates flow through Socket.io identically to the camera-based system.</p>
+
+<div class="card">
+<h4>What the Admin Sees in Real-Time</h4>
+<table>
+<tr><th>Dashboard Component</th><th>Update Trigger</th><th>What Changes</th></tr>
+<tr><td>Parking Grid</td><td>slot:updated event</td><td>Slot turns green&rarr;yellow (reserved)&rarr;red (occupied)</td></tr>
+<tr><td>Active Sessions</td><td>session:started event</td><td>New row appears with plate, slot, entry time</td></tr>
+<tr><td>Occupancy Stats</td><td>occupancy:updated event</td><td>Available/Occupied/Reserved counts update</td></tr>
+<tr><td>Revenue Dashboard</td><td>payment:updated event</td><td>Today's revenue increments after payment</td></tr>
+<tr><td>Device Health</td><td>Heartbeat polling</td><td>ESP32 shows "Online" with last seen timestamp</td></tr>
+</table>
+</div>
+
+<div class="info">
+<strong>Payment Flow:</strong> When the LCD shows a bill at exit, the admin can process payment through the dashboard (Stripe payment form) or mark it as "Waived". Once payment status changes to PAID/WAIVED, the ESP32 detects it via polling and opens the gate automatically.
+</div>
+</div>
+</section>
+
+
+<!-- ============ SECTION 8: PCB LAYOUT ============ -->
+<section id="pcb" class="section">
+<div class="container">
+<h2>8. PCB Layout (Prototype Board)</h2>
+<p>Below is a 2D top-down view of the recommended component placement on a 7cm x 9cm perfboard / prototype PCB. This layout minimizes wire crossings and keeps signal traces short.</p>
+
+<svg viewBox="0 0 700 500" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;margin:20px auto;display:block;background:#0d1117;border-radius:12px;border:1px solid #30363d;padding:10px">
+<!-- PCB Board -->
+<rect x="50" y="20" width="600" height="440" rx="8" fill="#1a4a1a" stroke="#4ade80" stroke-width="2"/>
+<text x="350" y="15" text-anchor="middle" fill="#4ade80" font-size="12" font-weight="bold">TOP VIEW - 7cm x 9cm PERFBOARD</text>
+
+<!-- Mounting holes -->
+<circle cx="70" cy="40" r="6" fill="none" stroke="#888" stroke-width="1.5"/>
+<circle cx="630" cy="40" r="6" fill="none" stroke="#888" stroke-width="1.5"/>
+<circle cx="70" cy="440" r="6" fill="none" stroke="#888" stroke-width="1.5"/>
+<circle cx="630" cy="440" r="6" fill="none" stroke="#888" stroke-width="1.5"/>
+
+<!-- ESP32 Module (center) -->
+<rect x="250" y="60" width="200" height="100" rx="6" fill="#1a1a3e" stroke="#a78bfa" stroke-width="2"/>
+<text x="350" y="90" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="bold">ESP32 DevKit V1</text>
+<text x="350" y="108" text-anchor="middle" fill="#94a3b8" font-size="9">Socket Header Mount</text>
+<text x="350" y="125" text-anchor="middle" fill="#666" font-size="8">Place in center with USB facing up</text>
+<!-- Pin rows -->
+<rect x="252" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="260" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="268" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="276" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="284" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="292" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="300" y="130" width="3" height="28" fill="#a78bfa"/>
+<rect x="398" y="130" width="3" height="28" fill="#38bdf8"/>
+<rect x="406" y="130" width="3" height="28" fill="#38bdf8"/>
+<rect x="414" y="130" width="3" height="28" fill="#38bdf8"/>
+<rect x="422" y="130" width="3" height="28" fill="#38bdf8"/>
+<rect x="430" y="130" width="3" height="28" fill="#38bdf8"/>
+<rect x="438" y="130" width="3" height="28" fill="#38bdf8"/>
+<rect x="446" y="130" width="3" height="28" fill="#38bdf8"/>
+<text x="275" y="170" text-anchor="middle" fill="#a78bfa" font-size="8">Left pins</text>
+<text x="425" y="170" text-anchor="middle" fill="#38bdf8" font-size="8">Right pins</text>
+
+<!-- Keypad Connector (top right) -->
+<rect x="490" y="60" width="140" height="70" rx="4" fill="#2a2a1a" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="560" y="82" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="bold">KEYPAD HEADER</text>
+<text x="560" y="96" text-anchor="middle" fill="#aaa" font-size="8">8-pin female header</text>
+<text x="560" y="110" text-anchor="middle" fill="#666" font-size="8">R1 R2 R3 R4 C1 C2 C3 C4</text>
+<!-- Traces from keypad to ESP32 -->
+<line x1="490" y1="100" x2="450" y2="140" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3,2"/>
+
+<!-- LCD Connector (top left) -->
+<rect x="70" y="60" width="140" height="70" rx="4" fill="#1a2a1a" stroke="#4ade80" stroke-width="1.5"/>
+<text x="140" y="82" text-anchor="middle" fill="#4ade80" font-size="10" font-weight="bold">LCD I2C HEADER</text>
+<text x="140" y="96" text-anchor="middle" fill="#aaa" font-size="8">4-pin (VCC GND SDA SCL)</text>
+<text x="140" y="110" text-anchor="middle" fill="#666" font-size="8">20x4 LCD connects here</text>
+<!-- Traces from LCD to ESP32 -->
+<line x1="210" y1="90" x2="252" y2="140" stroke="#4ade80" stroke-width="1" stroke-dasharray="3,2"/>
+
+<!-- Servo Connector (bottom left) -->
+<rect x="70" y="200" width="130" height="70" rx="4" fill="#2a1a0f" stroke="#fb923c" stroke-width="1.5"/>
+<text x="135" y="222" text-anchor="middle" fill="#fb923c" font-size="10" font-weight="bold">SERVO HEADER</text>
+<text x="135" y="238" text-anchor="middle" fill="#aaa" font-size="8">3-pin (SIG VCC GND)</text>
+<text x="135" y="254" text-anchor="middle" fill="#666" font-size="8">SG90 connects here</text>
+<line x1="200" y1="230" x2="260" y2="158" stroke="#fb923c" stroke-width="1" stroke-dasharray="3,2"/>
+
+<!-- Buzzer (bottom center-left) -->
+<circle cx="280" cy="230" r="25" fill="#2a2a1a" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="280" y="234" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold">BZR</text>
+<line x1="280" y1="205" x2="280" y2="158" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,2"/>
+
+<!-- Green LED (bottom center) -->
+<circle cx="370" cy="220" r="12" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+<text x="370" y="224" text-anchor="middle" fill="#4ade80" font-size="8">G</text>
+<rect x="356" y="235" width="28" height="8" rx="2" fill="#444" stroke="#4ade80" stroke-width="1"/>
+<text x="370" y="255" text-anchor="middle" fill="#aaa" font-size="7">220R</text>
+<line x1="370" y1="208" x2="310" y2="158" stroke="#4ade80" stroke-width="1" stroke-dasharray="3,2"/>
+
+<!-- Red LED (bottom center-right) -->
+<circle cx="440" cy="220" r="12" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/>
+<text x="440" y="224" text-anchor="middle" fill="#f87171" font-size="8">R</text>
+<rect x="426" y="235" width="28" height="8" rx="2" fill="#444" stroke="#f87171" stroke-width="1"/>
+<text x="440" y="255" text-anchor="middle" fill="#aaa" font-size="7">220R</text>
+<line x1="440" y1="208" x2="420" y2="158" stroke="#f87171" stroke-width="1" stroke-dasharray="3,2"/>
+
+<!-- Power Section (bottom) -->
+<rect x="70" y="310" width="560" height="100" rx="6" fill="#1a1a1a" stroke="#f87171" stroke-width="1.5"/>
+<text x="350" y="335" text-anchor="middle" fill="#f87171" font-size="11" font-weight="bold">POWER SECTION</text>
+
+<!-- 5V rail -->
+<line x1="90" y1="360" x2="610" y2="360" stroke="#f87171" stroke-width="3"/>
+<text x="90" y="355" fill="#f87171" font-size="9" font-weight="bold">+5V RAIL</text>
+
+<!-- GND rail -->
+<line x1="90" y1="390" x2="610" y2="390" stroke="#888" stroke-width="3"/>
+<text x="90" y="385" fill="#888" font-size="9" font-weight="bold">GND RAIL</text>
+
+<!-- Power input -->
+<rect x="490" y="330" width="120" height="65" rx="4" fill="#333" stroke="#f87171" stroke-width="1.5"/>
+<text x="550" y="350" text-anchor="middle" fill="#f87171" font-size="9" font-weight="bold">DC BARREL JACK</text>
+<text x="550" y="365" text-anchor="middle" fill="#aaa" font-size="8">5V 2A Input</text>
+<text x="550" y="380" text-anchor="middle" fill="#666" font-size="7">Center positive</text>
+
+<!-- Decoupling caps -->
+<rect x="240" y="340" width="40" height="20" rx="3" fill="#444" stroke="#fbbf24" stroke-width="1"/>
+<text x="260" y="354" text-anchor="middle" fill="#fbbf24" font-size="7">100uF</text>
+<rect x="310" y="340" width="35" height="20" rx="3" fill="#444" stroke="#fbbf24" stroke-width="1"/>
+<text x="327" y="354" text-anchor="middle" fill="#fbbf24" font-size="7">0.1uF</text>
+<text x="290" y="378" text-anchor="middle" fill="#aaa" font-size="7">Decoupling caps near ESP32 VIN</text>
+
+<!-- Connection labels -->
+<text x="350" y="430" text-anchor="middle" fill="#4ade80" font-size="10">All component GNDs connect to GND rail</text>
+<text x="350" y="445" text-anchor="middle" fill="#f87171" font-size="10">Servo VCC and LCD VCC connect to 5V rail</text>
+</svg>
+
+<div class="card">
+<h4>PCB Assembly Order</h4>
+<ol style="color:var(--text);padding-left:20px;line-height:2">
+<li>Solder 2x 15-pin female headers for ESP32 (center of board)</li>
+<li>Solder 8-pin female header for keypad ribbon cable (top right)</li>
+<li>Solder 4-pin female header for LCD I2C cable (top left)</li>
+<li>Solder 3-pin male header for servo connector (bottom left)</li>
+<li>Solder passive buzzer directly on board (bottom center-left)</li>
+<li>Solder 2x 220 ohm resistors + LED sockets (bottom center)</li>
+<li>Solder power rails: +5V and GND traces across bottom</li>
+<li>Solder DC barrel jack or screw terminal for external 5V</li>
+<li>Add 100uF electrolytic + 0.1uF ceramic decoupling caps near ESP32 VIN</li>
+<li>Wire all connections with insulated wire on the bottom side</li>
+</ol>
+</div>
+</div>
+</section>
+
+<!-- ============ SECTION 9: ASSEMBLY ============ -->
+<section id="assembly" class="section">
+<div class="container">
+<h2>9. Step-by-Step Assembly &amp; Testing</h2>
+
+<h3>Phase 1: Test ESP32 Alone</h3>
+<div class="card">
+<ol style="color:var(--text);padding-left:20px;line-height:2.2">
+<li>Connect ESP32 to PC via USB cable</li>
+<li>In Arduino IDE: Select Board "ESP32 Dev Module", correct COM port</li>
+<li>Upload a simple Blink sketch to verify the board works</li>
+<li>Open Serial Monitor at 115200 baud - you should see boot messages</li>
+</ol>
+</div>
+
+<h3>Phase 2: Test Keypad</h3>
+<div class="card">
+<p style="color:var(--text)">Wire keypad to ESP32 as per pin table. Upload this test sketch:</p>
+<pre><code><span class="kw">#include</span> <span class="str">&lt;Keypad.h&gt;</span>
+<span class="kw">const byte</span> ROWS=<span class="num">4</span>, COLS=<span class="num">4</span>;
+<span class="kw">char</span> keys[ROWS][COLS] = {
+  {<span class="str">'1'</span>,<span class="str">'2'</span>,<span class="str">'3'</span>,<span class="str">'A'</span>},{<span class="str">'4'</span>,<span class="str">'5'</span>,<span class="str">'6'</span>,<span class="str">'B'</span>},
+  {<span class="str">'7'</span>,<span class="str">'8'</span>,<span class="str">'9'</span>,<span class="str">'C'</span>},{<span class="str">'*'</span>,<span class="str">'0'</span>,<span class="str">'#'</span>,<span class="str">'D'</span>}
+};
+<span class="kw">byte</span> rowPins[ROWS]={<span class="num">13</span>,<span class="num">12</span>,<span class="num">14</span>,<span class="num">27</span>};
+<span class="kw">byte</span> colPins[COLS]={<span class="num">26</span>,<span class="num">25</span>,<span class="num">33</span>,<span class="num">32</span>};
+Keypad kp = <span class="fn">Keypad</span>(<span class="fn">makeKeymap</span>(keys),rowPins,colPins,ROWS,COLS);
+
+<span class="kw">void</span> <span class="fn">setup</span>() { Serial.<span class="fn">begin</span>(<span class="num">115200</span>); }
+<span class="kw">void</span> <span class="fn">loop</span>() {
+  <span class="kw">char</span> k = kp.<span class="fn">getKey</span>();
+  <span class="kw">if</span>(k) { Serial.<span class="fn">print</span>(<span class="str">"Key: "</span>); Serial.<span class="fn">println</span>(k); }
+}</code></pre>
+<p style="color:var(--text)">Expected: Each key press prints the corresponding character in Serial Monitor. If keys are swapped, check row/column pin order.</p>
+</div>
+
+<h3>Phase 3: Test LCD</h3>
+<div class="card">
+<p style="color:var(--text)">Wire LCD I2C to GPIO 21 (SDA) and GPIO 22 (SCL). Upload:</p>
+<pre><code><span class="kw">#include</span> <span class="str">&lt;LiquidCrystal_I2C.h&gt;</span>
+LiquidCrystal_I2C <span class="fn">lcd</span>(<span class="num">0x27</span>, <span class="num">20</span>, <span class="num">4</span>); <span class="cm">// Try 0x3F if blank</span>
+<span class="kw">void</span> <span class="fn">setup</span>() {
+  lcd.<span class="fn">init</span>();
+  lcd.<span class="fn">backlight</span>();
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>,<span class="num">0</span>); lcd.<span class="fn">print</span>(<span class="str">"Hello World!"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>,<span class="num">1</span>); lcd.<span class="fn">print</span>(<span class="str">"LCD Working OK"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>,<span class="num">2</span>); lcd.<span class="fn">print</span>(<span class="str">"20 chars per line"</span>);
+  lcd.<span class="fn">setCursor</span>(<span class="num">0</span>,<span class="num">3</span>); lcd.<span class="fn">print</span>(<span class="str">"Line 4 of 4"</span>);
+}
+<span class="kw">void</span> <span class="fn">loop</span>() {}</code></pre>
+<p style="color:var(--text)">Expected: All 4 lines display text. Adjust contrast potentiometer on back of LCD if text is faint.</p>
+</div>
+
+<h3>Phase 4: Test Servo + LEDs + Buzzer</h3>
+<div class="card">
+<pre><code><span class="kw">#include</span> <span class="str">&lt;ESP32Servo.h&gt;</span>
+Servo s;
+<span class="kw">void</span> <span class="fn">setup</span>() {
+  s.<span class="fn">attach</span>(<span class="num">18</span>);
+  <span class="fn">pinMode</span>(<span class="num">4</span>, OUTPUT);  <span class="cm">// Green LED</span>
+  <span class="fn">pinMode</span>(<span class="num">5</span>, OUTPUT);  <span class="cm">// Red LED</span>
+  <span class="fn">pinMode</span>(<span class="num">19</span>, OUTPUT); <span class="cm">// Buzzer</span>
+}
+<span class="kw">void</span> <span class="fn">loop</span>() {
+  s.<span class="fn">write</span>(<span class="num">0</span>);   <span class="fn">digitalWrite</span>(<span class="num">5</span>,HIGH); <span class="fn">delay</span>(<span class="num">2000</span>); <span class="cm">// Closed + Red</span>
+  <span class="fn">tone</span>(<span class="num">19</span>,<span class="num">1000</span>,<span class="num">200</span>); <span class="fn">delay</span>(<span class="num">300</span>);              <span class="cm">// Beep</span>
+  s.<span class="fn">write</span>(<span class="num">90</span>);  <span class="fn">digitalWrite</span>(<span class="num">5</span>,LOW);                <span class="cm">// Open</span>
+  <span class="fn">digitalWrite</span>(<span class="num">4</span>,HIGH); <span class="fn">delay</span>(<span class="num">3000</span>);             <span class="cm">// Green ON</span>
+  <span class="fn">digitalWrite</span>(<span class="num">4</span>,LOW);  <span class="fn">delay</span>(<span class="num">500</span>);
+}</code></pre>
+<p style="color:var(--text)">Expected: Servo sweeps 0&rarr;90 degrees, red LED on when closed, green when open, buzzer beeps on transition.</p>
+</div>
+
+<h3>Phase 5: Test WiFi Connection</h3>
+<div class="card">
+<pre><code><span class="kw">#include</span> <span class="str">&lt;WiFi.h&gt;</span>
+<span class="kw">void</span> <span class="fn">setup</span>() {
+  Serial.<span class="fn">begin</span>(<span class="num">115200</span>);
+  WiFi.<span class="fn">begin</span>(<span class="str">"YOUR_SSID"</span>, <span class="str">"YOUR_PASS"</span>);
+  <span class="kw">while</span>(WiFi.<span class="fn">status</span>()!=WL_CONNECTED) {<span class="fn">delay</span>(<span class="num">500</span>);Serial.<span class="fn">print</span>(<span class="str">"."</span>);}
+  Serial.<span class="fn">println</span>(<span class="str">"\nIP: "</span>+WiFi.<span class="fn">localIP</span>().<span class="fn">toString</span>());
+}
+<span class="kw">void</span> <span class="fn">loop</span>() {}</code></pre>
+<p style="color:var(--text)">Expected: Serial monitor shows IP address. If it keeps printing dots, check SSID/password and ensure 2.4GHz WiFi (ESP32 does not support 5GHz).</p>
+</div>
+
+<h3>Phase 6: Full System</h3>
+<div class="card">
+<ol style="color:var(--text);padding-left:20px;line-height:2.2">
+<li>Start backend server: <code>cd backend && npm start</code></li>
+<li>Start frontend: <code>cd frontend && npm run dev</code></li>
+<li>Run <code>npm run seed</code> in backend to create device credentials</li>
+<li>Update ESP32 firmware with your WiFi credentials, server IP, and device API key</li>
+<li>Upload the full firmware from Section 5</li>
+<li>LCD should show "SMART PARKING SYSTEM" + "Status: Ready"</li>
+<li>Press * to enter alpha mode, type plate number (e.g., M-H-1-2-A-B-1-2-3-4)</li>
+<li>Press # to submit - LCD should show allocated slot</li>
+<li>Gate servo opens for 5 seconds, green LED on</li>
+<li>Check admin dashboard - slot should be marked occupied</li>
+<li>Press D for exit mode, type same plate, press #</li>
+<li>LCD shows parking bill with duration and amount</li>
+</ol>
+</div>
+</div>
+</section>
+
+
+<!-- ============ SECTION 10: TROUBLESHOOTING ============ -->
+<section id="troubleshoot" class="section">
+<div class="container">
+<h2>10. Troubleshooting Guide</h2>
+
+<h3>I2C Address Scanner</h3>
+<p>If your LCD shows nothing, upload this sketch to find the correct I2C address:</p>
+<pre><code><span class="kw">#include</span> <span class="str">&lt;Wire.h&gt;</span>
+<span class="kw">void</span> <span class="fn">setup</span>() {
+  Wire.<span class="fn">begin</span>(<span class="num">21</span>, <span class="num">22</span>); <span class="cm">// SDA=21, SCL=22</span>
+  Serial.<span class="fn">begin</span>(<span class="num">115200</span>);
+  Serial.<span class="fn">println</span>(<span class="str">"Scanning I2C..."</span>);
+  <span class="kw">for</span> (<span class="kw">byte</span> addr = <span class="num">1</span>; addr < <span class="num">127</span>; addr++) {
+    Wire.<span class="fn">beginTransmission</span>(addr);
+    <span class="kw">if</span> (Wire.<span class="fn">endTransmission</span>() == <span class="num">0</span>) {
+      Serial.<span class="fn">print</span>(<span class="str">"Found: 0x"</span>);
+      Serial.<span class="fn">println</span>(addr, HEX);
+    }
+  }
+  Serial.<span class="fn">println</span>(<span class="str">"Done."</span>);
+}
+<span class="kw">void</span> <span class="fn">loop</span>() {}</code></pre>
+
+<h3>Common Issues &amp; Fixes</h3>
+<table>
+<tr><th>Problem</th><th>Cause</th><th>Solution</th></tr>
+<tr>
+<td>ESP32 won't upload code</td>
+<td>Wrong COM port or driver issue</td>
+<td>Install CP2102 or CH340 USB driver. Hold BOOT button while uploading. Try a different USB cable (must be data-capable).</td>
+</tr>
+<tr>
+<td>Keypad keys are swapped or wrong</td>
+<td>Row/Column pins reversed</td>
+<td>Flip the keypad ribbon cable, or swap rowPins and colPins arrays in code. Test with the Phase 2 sketch.</td>
+</tr>
+<tr>
+<td>LCD shows nothing (backlight on)</td>
+<td>Wrong I2C address</td>
+<td>Run I2C scanner above. Common addresses: 0x27, 0x3F. Update LCD_ADDR in firmware.</td>
+</tr>
+<tr>
+<td>LCD shows nothing (backlight off)</td>
+<td>Wiring issue or no power</td>
+<td>Check VCC goes to 5V (not 3.3V). Check SDA/SCL not swapped. Verify GND connection.</td>
+</tr>
+<tr>
+<td>LCD shows blocks/garbage</td>
+<td>Contrast too high or I2C noise</td>
+<td>Adjust blue potentiometer on PCF8574 board. Add 4.7k pull-up resistors on SDA/SCL to 3.3V.</td>
+</tr>
+<tr>
+<td>Servo jitters or doesn't move</td>
+<td>Insufficient power</td>
+<td>Use external 5V supply for servo. Never power servo from ESP32 3.3V pin. Connect GND of supply to ESP32 GND.</td>
+</tr>
+<tr>
+<td>WiFi won't connect</td>
+<td>5GHz network or wrong credentials</td>
+<td>ESP32 only supports 2.4GHz WiFi. Double-check SSID and password. Ensure router is within range.</td>
+</tr>
+<tr>
+<td>"CONNECTION FAILED" on LCD</td>
+<td>Server not running or wrong IP</td>
+<td>Verify server is running (check <code>http://SERVER_IP:5000/health</code> from browser). Update SERVER_URL in firmware. ESP32 and server must be on same network.</td>
+</tr>
+<tr>
+<td>Server returns 401 Unauthorized</td>
+<td>Wrong device credentials</td>
+<td>Re-run <code>npm run seed</code> on backend. Copy the exact API key shown. Update DEVICE_ID and DEVICE_API_KEY in firmware.</td>
+</tr>
+<tr>
+<td>Buzzer doesn't make sound</td>
+<td>Active vs passive buzzer</td>
+<td>Code uses <code>tone()</code> which needs a passive buzzer. If using active buzzer, replace tone() with digitalWrite(BUZZER_PIN, HIGH/LOW).</td>
+</tr>
+<tr>
+<td>LEDs don't light up</td>
+<td>Reversed polarity</td>
+<td>LED longer leg = Anode (+) goes toward GPIO through resistor. Shorter leg = Cathode (-) goes to GND.</td>
+</tr>
+<tr>
+<td>ESP32 keeps rebooting</td>
+<td>GPIO conflict or brownout</td>
+<td>Check for wiring shorts. Ensure GPIO 0, 2, 15 are not connected to anything. Use external power supply instead of USB.</td>
+</tr>
+<tr>
+<td>T9 letters not working</td>
+<td>Not in alpha mode</td>
+<td>Press * key first to toggle to [ABC] mode. LCD line 1 should show "[ABC]" not "[123]".</td>
+</tr>
+</table>
+
+<h3>Debug Checklist</h3>
+<div class="card">
+<ol style="color:var(--text);padding-left:20px;line-height:2.2">
+<li>Open Arduino Serial Monitor at 115200 baud for debug output</li>
+<li>Check WiFi connection: Serial should print IP address on boot</li>
+<li>Test server connectivity: <code>curl http://SERVER_IP:5000/health</code></li>
+<li>Verify device auth: check backend logs for "authenticateDevice" errors</li>
+<li>Test each component individually using Phase 2-5 test sketches</li>
+<li>Check all GND connections share a common ground</li>
+<li>Measure voltage: 5V rail should read 4.8-5.2V, 3.3V pin should read 3.2-3.4V</li>
+</ol>
+</div>
+
+<h3>Quick Reference: Complete Wiring Checklist</h3>
+<div class="card">
+<pre style="background:var(--surface);font-size:0.85rem;color:var(--text)">
+KEYPAD (8 wires):
+  Pin 1 (R1) -----> ESP32 GPIO 13
+  Pin 2 (R2) -----> ESP32 GPIO 12
+  Pin 3 (R3) -----> ESP32 GPIO 14
+  Pin 4 (R4) -----> ESP32 GPIO 27
+  Pin 5 (C1) -----> ESP32 GPIO 26
+  Pin 6 (C2) -----> ESP32 GPIO 25
+  Pin 7 (C3) -----> ESP32 GPIO 33
+  Pin 8 (C4) -----> ESP32 GPIO 32
+
+LCD I2C (4 wires):
+  VCC -----------> 5V rail (or ESP32 VIN)
+  GND -----------> GND rail
+  SDA -----------> ESP32 GPIO 21
+  SCL -----------> ESP32 GPIO 22
+
+SERVO SG90 (3 wires):
+  Signal (Orange) -> ESP32 GPIO 18
+  VCC (Red) ------> 5V external supply
+  GND (Brown) ----> GND rail (common with ESP32)
+
+BUZZER (2 wires):
+  + (longer leg) -> ESP32 GPIO 19
+  - (shorter leg) -> GND rail
+
+GREEN LED (2 wires + resistor):
+  GPIO 4 --[220R]--> LED Anode(+) --> Cathode(-) --> GND
+
+RED LED (2 wires + resistor):
+  GPIO 5 --[220R]--> LED Anode(+) --> Cathode(-) --> GND
+
+POWER:
+  ESP32 USB ------> PC (for programming) OR 5V adapter
+  External 5V ----> Servo VCC + LCD VCC
+  All GNDs -------> Connected together (CRITICAL!)
+</pre>
+</div>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+<div class="container">
+<p><strong>Smart Parking System - Hardware Integration Guide v2.0</strong></p>
+<p>Keyboard-Based Entry | ESP32 DevKit V1 | Express.js Backend | React Dashboard</p>
+<p style="margin-top:16px;font-size:0.85rem">Total GPIO used: 13 of 25 available | Total cost: ~Rs. 950 per gate | No soldering needed for breadboard prototype</p>
+</div>
+</footer>
+
+<script>
+// Smooth scroll for nav links
+document.querySelectorAll('nav a').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+// Highlight active nav on scroll
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('nav a');
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(s => {
+    if (window.scrollY >= s.offsetTop - 100) current = s.id;
+  });
+  navLinks.forEach(a => {
+    a.style.borderColor = a.getAttribute('href') === '#' + current ? '#38bdf8' : '';
+    a.style.color = a.getAttribute('href') === '#' + current ? '#38bdf8' : '';
+  });
+});
+</script>
+</body>
+</html>
